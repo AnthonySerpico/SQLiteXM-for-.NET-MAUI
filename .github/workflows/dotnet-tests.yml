@@ -1,4 +1,4 @@
-name: 760+ Tests (.NET 8 & 10)
+name: 960+ Tests (.NET 8 & 10)
 
 on:
   push:
@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ "master" ]
   workflow_dispatch:
+
+# Add these two lines:
+permissions:
+  contents: read
 
 jobs:
   test:
