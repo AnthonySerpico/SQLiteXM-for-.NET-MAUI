@@ -27,11 +27,12 @@
 		<ApplicationId>com.sqlitexm.querygallerydemo</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
 		<ApplicationVersion>1</ApplicationVersion>
 
-		<!-- Windows unpackaged app -->
-		<WindowsPackageType>None</WindowsPackageType>
+		<!-- Windows unpackaged app by default. Pass -p:StoreBuild=true to build an MSIX package for the Microsoft Store. -->
+		<WindowsPackageType Condition="'$(StoreBuild)' != 'true'">None</WindowsPackageType>
+		<WindowsPackageType Condition="'$(StoreBuild)' == 'true'">MSIX</WindowsPackageType>
 
 		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
 
@@ -52,10 +53,10 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#050F1A" />
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#FFFFFF" BaseSize="128,128" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
@@ -71,10 +72,10 @@
 		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.20" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+		<PackageReference Include="SQLiteXM" Version="2.2.0" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\SQLiteXM\SQLiteXM.csproj" />
 		<ProjectReference Include="..\QueryGalleryDemo.SourceGenerators\QueryGalleryDemo.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
 	</ItemGroup>
 
@@ -85,8 +86,12 @@
 	on this same project, which builds it again and would re-enter this target forever.
 	The script passes -p:SkipPublishScript=true so the inner build skips it.
 	The TargetFramework condition keeps this from firing once per TFM on a multi-targeted build.
+	StoreBuild=true skips it, because MSIX Store builds are packaged and not distributed as a zip.
 	-->
-	<Target Name="PublishWindowsZip" AfterTargets="PostBuildEvent" Condition="'$(SkipPublishScript)' != 'true'&#xD;&#xA;					   And '$(Configuration)' == 'Release'&#xD;&#xA;					   And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+	<Target Name="PublishWindowsZip" AfterTargets="PostBuildEvent" Condition="'$(SkipPublishScript)' != 'true'
+					   And '$(StoreBuild)' != 'true'
+					   And '$(Configuration)' == 'Release'
+					   And $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)publish-windows.ps1&quot; -Configuration $(Configuration)" />
 	</Target>
 

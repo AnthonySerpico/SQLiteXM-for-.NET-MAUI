@@ -6,13 +6,13 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap rescap">
 
-  <Identity Name="maui-package-name-placeholder" Publisher="CN=User Name" Version="0.0.0.0" />
+  <Identity Name="AnthonySerpico.SQLiteXMLINQQueryGallery" Publisher="CN=30C86B33-1780-41C0-91E7-BCB5904981CC" Version="1.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="4B81E523-0410-421C-947E-DAA3AA03FFC0" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>$placeholder$</DisplayName>
-    <PublisherDisplayName>User Name</PublisherDisplayName>
+    <DisplayName>SQLiteXM LINQ Query Gallery</DisplayName>
+    <PublisherDisplayName>Anthony Serpico</PublisherDisplayName>
     <Logo>$placeholder$.png</Logo>
   </Properties>
 
@@ -28,8 +28,8 @@
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="$placeholder$"
-        Description="$placeholder$"
+        DisplayName="SQLiteXM LINQ Query Gallery"
+        Description="Browse and run LINQ query examples powered by SQLiteXM."
         Square150x150Logo="$placeholder$.png"
         Square44x44Logo="$placeholder$.png"
         BackgroundColor="transparent">

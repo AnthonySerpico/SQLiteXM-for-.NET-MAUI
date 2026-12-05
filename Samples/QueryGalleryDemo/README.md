@@ -4,8 +4,7 @@
 
 ## 🚀 Quick Start
 
-**[📥 Download QueryGalleryDemo_Windows.zip](https://querygallerydemo.s3.us-east-1.amazonaws.com/QueryGalleryDemo_Windows.zip)**  
-This demo runs completely self-contained. Simply extract the ZIP file on Windows and run `QueryGalleryDemo.exe`.
+Download the **[Query Gallery Demo](https://apps.microsoft.com/detail/9N1BB3HBTX2R)** from the Microsoft Store.
 
 ---
 
