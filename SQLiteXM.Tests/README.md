@@ -254,7 +254,7 @@ The project emits an MSBuild error when `Configuration != Debug`. Switch to Debu
 Ensure the class is in a non-parallel collection and calls `CleanupTableDataAsync()`, or `CleanupTestDataAsync()` for a full reset, during Arrange.
 
 ### Slow runs
-The 12 performance tests dominate wall-clock time. Use `--filter "Category!=Performance"` during development, and `--framework net9.0` to run a single target framework.
+The 12 performance tests dominate wall-clock time. Use `--filter "Category!=Performance"` during development, and `--framework net10.0` to run a single target framework.
 
 ### Connection timeout errors
 `ConnectionManagerWorkerTests` and `SharedConnectionTests` intentionally provoke lock contention and timeouts; those messages are expected behavior for those tests.

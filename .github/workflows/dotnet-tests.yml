@@ -1,4 +1,4 @@
-name: 960+ Tests (.NET 8 & 10)
+name: 990+ Tests (.NET 8 & 10)
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore SQLiteXM.Tests/SQLiteXM.Tests.csproj
 
-      - name: Build & Run 602 Tests (${{ matrix.target-framework }})
+      - name: Build & Run 997 Tests (${{ matrix.target-framework }})
         run: dotnet test SQLiteXM.Tests/SQLiteXM.Tests.csproj --framework ${{ matrix.target-framework }} -m:1 --configuration Release --verbosity normal --blame-hang-timeout 25m --logger "console;verbosity=detailed"
 
       - name: Upload Test Results & Hang Dumps
