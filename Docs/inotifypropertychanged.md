@@ -562,7 +562,7 @@ public class SensorReading : SxmEntity
 }
 ```
 ```xml
-// In your XAML
+<!-- In your XAML -->
 <Label Text="{Binding Temperature, StringFormat='Temp: {0:F1}°C'}" />
 <Label Text="ALERT!" 
 	   IsVisible="{Binding IsAlertActive}"

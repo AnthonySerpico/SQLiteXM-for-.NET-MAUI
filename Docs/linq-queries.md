@@ -927,7 +927,7 @@ Not every failure arrives as the same exception type, so a single `catch` is rar
 
 | Exception | When it happens |
 |---|---|
-| `InvalidOperationException` | `SingleAsync` / `FirstAsync` found zero or multiple rows |
+| `InvalidOperationException` | `FirstAsync` found no rows, or `SingleAsync` found zero or multiple rows |
 | `NotSupportedException` | The expression could not be translated into SQL |
 | `SxmException` | SQLiteXM could not complete the operation. Branch on `ErrorCode` |
 | `SqliteException` | A constraint violation, such as a foreign-key or unique conflict |
