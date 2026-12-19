@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:QueryGalleryDemo.ViewModels"
+             xmlns:views="clr-namespace:QueryGalleryDemo.Views"
              x:Class="QueryGalleryDemo.Views.WelcomePage"
              x:DataType="vm:WelcomeViewModel"
              Title="{Binding Title}">
@@ -26,6 +27,16 @@
                    FontSize="18"
                    HorizontalOptions="Center"
                    TextColor="{StaticResource Gray600}"/>
+
+            <views:VersionLinkLabel Text="{Binding SQLiteXMVersion}"
+                                    FontSize="14"
+                                    HorizontalOptions="Center"
+                                    TextColor="{StaticResource Primary}"
+                                    TextDecorations="None">
+                <views:VersionLinkLabel.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding OpenProjectPageCommand}"/>
+                </views:VersionLinkLabel.GestureRecognizers>
+            </views:VersionLinkLabel>
         </VerticalStackLayout>
 
         <!-- Info Box -->

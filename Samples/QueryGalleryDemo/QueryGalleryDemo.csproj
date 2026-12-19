@@ -27,8 +27,8 @@
 		<ApplicationId>com.sqlitexm.querygallerydemo</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
-		<ApplicationVersion>1</ApplicationVersion>
+		<ApplicationDisplayVersion>1.0.1</ApplicationDisplayVersion>
+		<ApplicationVersion>2</ApplicationVersion>
 
 		<!-- Windows unpackaged app by default. Pass -p:StoreBuild=true to build an MSIX package for the Microsoft Store. -->
 		<WindowsPackageType Condition="'$(StoreBuild)' != 'true'">None</WindowsPackageType>

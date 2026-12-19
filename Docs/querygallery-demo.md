@@ -1,65 +1,46 @@
-# QueryGalleryDemo - Pre-Built Windows Application
+# QueryGalleryDemo - Microsoft Store App
 
 **A comprehensive, interactive demonstration of SQLiteXM's query capabilities**
 
-**[📥 Download QueryGalleryDemo_Windows.zip](https://querygallerydemo.s3.us-east-1.amazonaws.com/QueryGalleryDemo_Windows.zip)**
+**[Get Query Gallery Demo from the Microsoft Store](https://apps.microsoft.com/detail/9N1BB3HBTX2R)**
 
 ---
 
 ## 📦 What's Included
 
-This is a **ready-to-run** MAUI Windows application that showcases SQLiteXM through 127 working query examples organized into 13 categories. No build tools or development environment required!
+QueryGalleryDemo is a Windows app with 127 working query examples organized into 13 categories. It uses a Chinook-style music database with about 25,000 records across 11 related tables.
 
 ## 🎯 What You'll See
 
 **QueryGalleryDemo demonstrates:**
 
-| Operation | Type | Details |
-|-----------|------|---------|
-| **Basic Queries** | LINQ | SELECT, WHERE, ORDER BY, LIKE patterns
-| **Joins & Navigation** | LINQ | INNER JOIN, LEFT JOIN, multi-table queries
-| **LoadWith (Eager Loading)** | LINQ | Load related entities with the main query: single, multiple, chained, and nested paths
-| **Aggregations** | LINQ | COUNT, SUM, AVG, GROUP BY operations
-| **Advanced LINQ** | LINQ | Pagination, complex sorting, compound filters
-| **Raw SQL** | SQL | Custom SQL statements loaded from configuration
-| **Performance** | LINQ | Large datasets and benchmarks
-| **Parameterized Queries** | LINQ | Queries with parameters to prevent SQL injection
-| **Many-to-Many** | LINQ | Junction table queries and bidirectional navigation
-| **Transactions** | LINQ | Atomic operations with commit/rollback patterns
-| **Data Modification** | LINQ | INSERT, UPDATE, DELETE with bulk operations
-| **Benchmarks** | LINQ + SQL | Head-to-head timings: transactions, indexes, bulk inserts, and more
-| **Mixed Transactions** | LINQ + SQL + Entity DML | LINQ + Entity DML + Raw SQL in a single transaction
+| Category | Examples | What it demonstrates |
+|-----------|---------:|----------------------|
+| **Basic** | 10 | SELECT, WHERE, ORDER BY, LIKE, and DISTINCT |
+| **Relationships** | 8 | Joins, navigation, and related data |
+| **Aggregations** | 10 | COUNT, SUM, AVG, MIN, MAX, and GROUP BY |
+| **Advanced LINQ** | 11 | Paging, subqueries, HAVING, UNION, and more |
+| **Raw SQL** | 15 | Named SQL statements from configuration |
+| **Performance** | 9 | Query and indexing strategies |
+| **Many-to-Many** | 8 | Junction tables and bidirectional navigation |
+| **Transactions** | 6 | Atomic work, commit, rollback, and error handling |
+| **Parameterized Queries** | 6 | Safely binding query parameters |
+| **Data Modification** | 8 | Insert, update, and delete operations |
+| **Mixed Context** | 10 | LINQ, SQL, and entity changes in one transaction |
+| **Benchmarks** | 11 | Timing comparisons of data-access approaches |
+| **LoadWith** | 15 | Eager loading, including nested relationships |
 
-Result set, execution time, and record counts for every query.
+Each example shows its results and execution time; the app also displays record counts.
 
-**Realistic Data Set** - ~25,000 records across 11 related tables (Chinook-style music database)
+## 🚀 How to Get It
 
-## 🚀 How to Run
-
-1. **Extract the ZIP file** to any folder on your computer
-2. **Navigate to the extracted folder**
-3. **Double-click `QueryGalleryDemo.exe`** to launch the application
-
-## 💻 System Requirements
-
-- **Operating System**: Windows 10+
-- **No .NET installation required** - .NET 9 Runtime is included
-
-## 🔧 Troubleshooting
-
-**"Windows protected your PC" warning?**  
-Click "More info" → "Run anyway" (normal for apps without paid code signing)
-
-**App won't start or crashes?**  
-Make sure you extracted all files from the ZIP (don't run directly from ZIP)
+Install Query Gallery Demo from the [Microsoft Store](https://apps.microsoft.com/detail/9N1BB3HBTX2R).
 
 ## 📚 Want to Build It Yourself?
 
 The full source code is available in the SQLiteXM repository:
 
-**Repository:** [SQLiteXM for .NET MAUI](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI)
-
-Navigate to: `Samples/QueryGalleryDemo/`
+**Repository:** [Query Gallery Demo for SQLiteXM](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/tree/master/Samples/QueryGalleryDemo)
 
 Build instructions and architecture details are in the project's README.
 
@@ -67,22 +48,17 @@ Build instructions and architecture details are in the project's README.
 
 SQLiteXM is a high-performance, entity-first ORM for SQLite designed specifically for .NET MAUI applications.
 
-**Key Features:**
-- ✅ LINQ query support with full IntelliSense
-- ✅ Entity-first architecture with built-in persistence
-- ✅ AOT & IL Trimming Safe
-- ✅ Automatic schema evolution
-- ✅ Full transaction support
-- ✅ Built-in INotifyPropertyChanged for MAUI binding
-- ✅ Minimal configuration required
+**Key Features Demonstrated:**
+- ✅ LINQ queries with type-safe composition
+- ✅ Eager loading of related entities
+- ✅ Named SQL and embedded SQL
+- ✅ Entity insert, update, and delete operations
+- ✅ Transactions with commit and rollback
+- ✅ Mixed LINQ, SQL, and entity work in one transaction
 
 **NuGet Package:** [SQLiteXM](https://www.nuget.org/packages/SQLiteXM/)
 
 **Documentation:** [SQLiteXM Docs](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/blob/master/Docs/README.md)
-
-## 📄 License
-
-This demo application and SQLiteXM are both open source. See the repository for license details.
 
 ---
 

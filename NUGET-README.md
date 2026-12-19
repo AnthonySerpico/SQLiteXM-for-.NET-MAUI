@@ -53,7 +53,11 @@ See the **[Documentation Guide](https://github.com/AnthonySerpico/SQLiteXM-for-.
 
 ## 🎮 Try SQLiteXM with the Query Gallery Demo
 
-📥 **Want to see SQLiteXM in action?** Download the pre-built **[Query Gallery Demo](https://querygallerydemo.s3.us-east-1.amazonaws.com/QueryGalleryDemo_Windows.zip)** application. This is a ready-to-run MAUI Windows application that showcases SQLiteXM through working query examples organized into 13 categories. This demo runs completely self-contained. Simply extract the ZIP file on Windows and run `QueryGalleryDemo.exe` to explore.
+This Windows MAUI application showcases SQLiteXM through working query examples organized into 13 categories.
+
+<a href="https://apps.microsoft.com/detail/9N1BB3HBTX2R" target="_self" >
+	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
+</a>
 
 **Features:**
 - ✅ 125+ working query examples across 13 categories - LINQ, SQL, Bulk Insert, Benchmarks, and more.
@@ -63,7 +67,7 @@ See the **[Documentation Guide](https://github.com/AnthonySerpico/SQLiteXM-for-.
 
 🖼️ **[Preview Query Gallery Screenshot](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/blob/master/Docs/images/query-gallery-categories.png)**
 
-Want more details? See the [Query Gallery Demo](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/blob/master/Docs/querygallery-demo.md)
+Want more details? See the [Query Gallery Demo](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/blob/master/Docs/querygallery-demo.md) project page.
 
 ---
 

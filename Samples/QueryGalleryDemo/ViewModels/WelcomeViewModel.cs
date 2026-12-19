@@ -1,6 +1,8 @@
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using QueryGalleryDemo.Services;
+using SQLiteXM;
 
 namespace QueryGalleryDemo.ViewModels;
 
@@ -30,6 +32,38 @@ public partial class WelcomeViewModel : BaseViewModel
     private string _currentStatus = "Checking database...";
     private double _currentProgress = 0;
     private readonly object _progressLock = new object();
+
+    /// <summary>
+    /// Version of the SQLiteXM library loaded by the app, for example "SQLiteXM 2.2.1".
+    /// Read from the library assembly at runtime so it always matches the package in use.
+    /// </summary>
+    public string SQLiteXMVersion { get; } = GetSQLiteXMVersion();
+
+    private static string GetSQLiteXMVersion()
+    {
+        Assembly assembly = typeof(SxmTransaction).Assembly;
+        string? version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            version = assembly.GetName().Version?.ToString(3) ?? "unknown";
+        }
+
+        // Remove the source-control suffix the SDK may append, e.g. "2.2.1+abc123"
+        int plusIndex = version.IndexOf('+');
+        if (plusIndex >= 0)
+        {
+            version = version.Substring(0, plusIndex);
+        }
+
+        return $"Using SQLiteXM {version}";
+    }
+
+    [RelayCommand]
+    private async Task OpenProjectPageAsync()
+    {
+        await Launcher.Default.OpenAsync(new Uri("https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI"));
+    }
 
     public WelcomeViewModel(DatabaseSeeder databaseSeeder)
     {

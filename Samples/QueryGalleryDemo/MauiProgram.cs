@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Logging;
 using QueryGalleryDemo.Services;
+#if WINDOWS
+using QueryGalleryDemo.Platforms.Windows;
+#endif
 using QueryGalleryDemo.ViewModels;
 using QueryGalleryDemo.Views;
 
@@ -17,6 +20,13 @@ public static class MauiProgram
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                 fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
             });
+
+#if WINDOWS
+        builder.ConfigureMauiHandlers(handlers =>
+        {
+            handlers.AddHandler<VersionLinkLabel, VersionLinkLabelHandler>();
+        });
+#endif
 
 #if DEBUG
         builder.Logging.AddDebug();
