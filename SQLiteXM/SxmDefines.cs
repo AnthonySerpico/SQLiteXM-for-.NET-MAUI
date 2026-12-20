@@ -547,7 +547,7 @@
             TableHasDependents,
 
             /// <summary>
-            /// A connection could not be created, released, or committed. Inspect the inner exception for the root cause.
+            /// A connection could not be created or released. Inspect the inner exception for the root cause.
             /// </summary>
             ConnectionFailure,
 

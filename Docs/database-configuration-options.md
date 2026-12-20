@@ -472,19 +472,28 @@ SQLiteXM provides fine-grained control over when and how WAL checkpointing occur
 **Type:** `CheckPointConnection?`  
 **Default:** `CheckPointConnection.Off`
 
-Controls automatic checkpoint behavior.
+Controls whether, and under what condition, SQLiteXM forces a WAL checkpoint when a connection closes. Applies only when 
+`JournalModeOption` is `SxmJournalMode.Wal`. SQLite's own automatic checkpointing is unaffected by this setting.
+
+A **checkpoint** copies committed changes from the WAL file back into the main database file. SQLite offers several 
+checkpoint modes; SQLiteXM uses two of them:
+
+- **Passive** - copies as much of the WAL as it can without waiting for other readers or writers. It never blocks, 
+  but it leaves the WAL file at its current size.
+- **Truncate** - waits for other readers and writers to finish, copies the entire WAL, then resets the WAL file to 
+  zero length. This reclaims disk space but may briefly block other connections.
 
 **Options:**
-- `CheckPointConnection.Off` - No automatic checkpointing
-- `CheckPointConnection.OnConnectionClose` - Checkpoint when connection closes
-- `CheckPointConnection.MaxSize` - Checkpoint when WAL exceeds size limit
+- `CheckPointConnection.Off` - SQLiteXM does not force a checkpoint. Only SQLite's automatic checkpointing applies.
+- `CheckPointConnection.OnConnectionClose` - SQLiteXM forces a passive checkpoint every time a connection closes, regardless of WAL size.
+- `CheckPointConnection.MaxSize` - SQLiteXM forces a truncate checkpoint when a connection closes, but only if the WAL file is larger than `CheckPointWalMaxSize` KB at that moment. Requires `CheckPointWalMaxSize` to be set; otherwise no checkpoint is forced.
 
 ```csharp
 SxmDatabaseOptions options = new SxmDatabaseOptions
 {
 	JournalModeOption = SxmJournalMode.Wal,
 	CheckPointConnection = CheckPointConnection.MaxSize,
-	CheckPointWalMaxSize = 2048  // Checkpoint when WAL > 2048 KB (2 MB)
+	CheckPointWalMaxSize = 2048  // Checkpoint when connection closes if WAL > 2048 KB (2 MB)
 };
 ```
 
@@ -496,13 +505,15 @@ SxmDatabaseOptions options = new SxmDatabaseOptions
 **Type:** `int?` (kilobytes)  
 **Default:** `null` (No Value Set) 
 
-Maximum WAL file size before triggering a checkpoint (used with `CheckPointConnection.MaxSize`).
+WAL file size threshold, in kilobytes, used with `CheckPointConnection.MaxSize`. The size is checked only when a connection closes; 
+if the WAL file is larger than this value at that moment, SQLiteXM forces a truncate checkpoint (see [CheckPointConnection](#checkpointconnection)). 
+Has no effect unless `CheckPointConnection` is `MaxSize`.
 
 ```csharp
 SxmDatabaseOptions options = new SxmDatabaseOptions
 {
 	CheckPointConnection = CheckPointConnection.MaxSize,
-	CheckPointWalMaxSize = 2048  // 2048 KB (2 MB) limit
+	CheckPointWalMaxSize = 2048  // Checkpoint when connection closes if WAL > 2048 KB (2 MB)
 };
 ```
 

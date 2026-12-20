@@ -48,7 +48,7 @@ All types live in the `SQLiteXM` namespace unless stated otherwise.
 - [SxmExceptionExtensions](#sxmexceptionextensions)
 
 **Enumerations**
-- [SxmErrorCode](#sxmerrorcode)
+- [SxmDefines.SxmErrorCode](#sxmerrorcode)
 - [DataType](#datatype)
 - [ForeignKeyDeleteAction](#foreignkeydeleteaction)
 - [SxmJournalMode](#sxmjournalmode)
@@ -117,8 +117,8 @@ default in place."
 | `EnableConnectionPooling` | `bool?` | Whether connections are pooled and reused. |
 | `EnableLogging` | `bool?` | Whether SQLiteXM writes diagnostic log output. |
 | `DefaultTimeout` | `int?` | Default command timeout in seconds. |
-| `CheckPointConnection` | `CheckPointConnection?` | When a WAL checkpoint is performed in relation to connection lifetime. |
-| `CheckPointWalMaxSize` | `int?` | Maximum WAL size in KB before a checkpoint is triggered (used with `CheckPointConnection.MaxSize`). |
+| `CheckPointConnection` | `CheckPointConnection?` | Whether, and under what condition, SQLiteXM forces a WAL checkpoint when a connection closes. See [CheckPointConnection](#checkpointconnection). |
+| `CheckPointWalMaxSize` | `int?` | WAL size threshold in KB, checked when a connection closes. Used only with `CheckPointConnection.MaxSize`. |
 | `DatabaseFolderOverride` | `string?` | Folder in which to create the database file, overriding the platform default. |
 
 | Method | Description |
@@ -256,7 +256,7 @@ composite index over the named columns.
 | `IndexAttribute(string indexField)` | Class-level: single-column index on the named property. |
 | `IndexAttribute(params string[] indexFields)` | Class-level: composite index over the named properties, in order. |
 | `string[] IndexFields { get; set; }` | Columns included in the index. |
-| `string IndexName { get; set; }` | Optional explicit index name. Generated if empty. |
+| `string IndexName { get; set; }` | **Obsolete (SXM0002).** SQLiteXM always generates the index name as `IDX_<Table>_<Column1>_<Column2>...`; any value you set is replaced and has no effect. If your code sets `IndexName`, simply remove the setting — no other change is needed. The property will be removed in a future major release. |
 
 #### UniqueIndexAttribute
 
@@ -695,13 +695,23 @@ Used with `[ForeignKey(..., OnDelete = ...)]`.
 
 ### CheckPointConnection
 
-`SxmDatabaseOptions.CheckPointConnection` — controls when a WAL checkpoint runs.
+`SxmDatabaseOptions.CheckPointConnection` — controls whether, and under what condition, SQLiteXM forces a WAL
+checkpoint when a connection closes. Applies only when `JournalModeOption` is `Wal`. SQLite's own automatic
+checkpointing is unaffected by this setting.
+
+A **checkpoint** copies committed changes from the WAL file back into the main database file. SQLite offers
+several checkpoint modes; SQLiteXM uses two of them:
+
+- **Passive** — copies as much of the WAL as it can without waiting for other readers or writers. It never blocks,
+  but it leaves the WAL file at its current size.
+- **Truncate** — waits for other readers and writers to finish, copies the entire WAL, then resets the WAL file to
+  zero length. This reclaims disk space but may briefly block other connections.
 
 | Value | Meaning |
 |---|---|
-| `Off` | SQLiteXM never forces a checkpoint; SQLite's auto-checkpoint still applies. |
-| `OnConnectionClose` | Checkpoint each time a connection closes. |
-| `MaxSize` | Checkpoint when the WAL exceeds `CheckPointWalMaxSize` KB. |
+| `Off` | SQLiteXM does not force a checkpoint. Only SQLite's automatic checkpointing applies. |
+| `OnConnectionClose` | SQLiteXM forces a passive checkpoint every time a connection closes, regardless of WAL size. |
+| `MaxSize` | SQLiteXM forces a truncate checkpoint when a connection closes, but only if the WAL file is larger than `CheckPointWalMaxSize` KB at that moment. Requires `CheckPointWalMaxSize` to be set; otherwise no checkpoint is forced. |
 
 ---
 

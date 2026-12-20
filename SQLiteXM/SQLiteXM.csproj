@@ -28,7 +28,7 @@
 		<!-- NuGet Package Metadata -->
 		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
 		<PackageId>SQLiteXM</PackageId>
-		<Version>2.2.1</Version>
+		<Version>2.3.0</Version>
 		<Authors>Anthony Serpico</Authors>
 		<Title>SQLiteXM - MAUI + SQLite ORM / Database Abstraction Layer</Title>
 		<Description>High-performance, entity-first ORM for SQLite designed specifically for .NET MAUI applications.</Description>

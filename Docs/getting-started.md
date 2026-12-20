@@ -97,11 +97,11 @@ public class User : SxmEntity
 {
     public string? Name { get; set; }
     public int Age { get; set; }
+    public DateTime? LastLogin { get; set; }
 
     [Index]
     public string? Email { get; set; }
 }
-```
 
 ### What Does SxmEntity Provide?
 

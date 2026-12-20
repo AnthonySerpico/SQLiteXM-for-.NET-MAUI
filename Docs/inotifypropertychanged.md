@@ -13,7 +13,7 @@ All entities that inherit from SxmEntity implement `INotifyPropertyChanged`, all
 - Bind entity properties directly to MAUI UI controls
 - Get automatic UI updates when entity properties change
 - Eliminate repetitive property notification code
-- Hold the entities in your ViewModel as properties, and bind your controls to the entity's properties, such as `{Binding Customer.Name}`. You don't need to write a matching property in the ViewModel for each field of the entity
+- Hold the entities in your ViewModel as properties, and bind your controls to the entity's properties, such as `{Binding Customer.Name}`. You don't need to write a matching property in the ViewModel for each property of the entity
 
 ### Quick Start
 

@@ -261,7 +261,7 @@ When your application begins evolving:
 | [Basic Initialization](basic-initialization.md) | Database startup for the normal UI launch path | Right after Getting Started, before building your app |
 | [Defining Entities](defining-entities.md) | Entity and schema definition | When designing your data model |
 | [Working with Data](working-with-data.md) | Querying and modifying data | When building data access |
-| [LINQ Queries](linq-queries.md) |
+| [LINQ Queries](linq-queries.md) | LINQ querying with SxmTable<T> and the async extension methods | When reading data with LINQ instead of raw SQL |
 | [Loading Related Data](loading-related-data.md) | Navigation properties and `LoadWith` | When loading related entities |
 | [Concurrency](concurrency.md) | Concurrent operations guide | When performing concurrent operations |
 | [Advanced Transaction Processing](advanced-transaction-processing.md) | Commit/rollback rules, failures, cancellation, nesting | When you need precise control over transaction processing |

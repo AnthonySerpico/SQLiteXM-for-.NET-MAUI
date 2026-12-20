@@ -548,7 +548,8 @@ internal static void ResetForTesting()
                 {
                     string context = $"DoCommitAsync failure. Database: '{this._databaseName}'.{Environment.NewLine}Commit flag: '{commitFlag}'.";
                     SxmLogging.Log(ex, context);
-                    throw ExceptionHelper.Wrap(ex, SxmDefines.SxmErrorCode.ConnectionFailure, context);
+                    // A failed COMMIT or ROLLBACK is a transaction-finalization failure, not a connection failure.
+                    throw ExceptionHelper.Wrap(ex, SxmDefines.SxmErrorCode.TransactionFailure, context);
                 }
             }
         }

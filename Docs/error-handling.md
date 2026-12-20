@@ -108,13 +108,13 @@ root cause.
 
 | Code | Meaning |
 |------|---------|
-| `ConnectionFailure` | A connection could not be created, released, or committed. |
+| `ConnectionFailure` | A connection could not be created or released. |
 | `LockFailure` | Acquiring or releasing a connection lock failed unexpectedly. |
 | `QueryFailure` | A query or statement failed to execute. |
 | `SchemaFailure` | A schema operation failed, such as building the schema, creating a table, or reading the database version. |
 | `DataConversionFailure` | A database value could not be read or converted to the expected type, usually an entity/schema mismatch. |
 | `MappingFailure` | An entity, column, or association could not be mapped. |
-| `TransactionFailure` | A transaction could not be created or finalized. |
+| `TransactionFailure` | A transaction could not be created, or a `COMMIT` or `ROLLBACK` failed. |
 
 For any category code, `ex.Message` already carries the root-cause text from the
 underlying exception, and `InnerException` remains available for the full detail:
@@ -235,7 +235,7 @@ handling is always the same — let it through.
 
 | API | `SxmException` codes | Also possible | Notes |
 |---|---|---|---|
-| `SxmTransaction.CommitTransactionAsync` | `TransactionFailure` | `InvalidOperationException`, `ObjectDisposedException`, `SqliteException` | `InvalidOperationException` means an earlier operation on this context failed — call `RollbackTransactionAsync` instead. No-ops when no transaction is open. **If the commit throws, assume the work did not persist.** |
+| `SxmTransaction.CommitTransactionAsync` | `TransactionFailure` | `InvalidOperationException`, `ObjectDisposedException`, `SqliteException` | `InvalidOperationException` means an earlier operation on this context failed — call `RollbackTransactionAsync` instead. No-ops when no transaction is open. **If the commit throws, the work was not persisted.** Call `RollbackTransactionAsync` to discard it. Otherwise, when the transaction block exits, SQLiteXM retries the commit and, if that also fails, attempts a rollback before rethrowing. |
 | `SxmTransaction.RollbackTransactionAsync` | `TransactionFailure` | `ObjectDisposedException`, `SqliteException` | Clears the faulted state even if the rollback fails, so the context is reusable afterwards. Safe to call when no transaction is open. |
 
 ### Connections and Lifecycle

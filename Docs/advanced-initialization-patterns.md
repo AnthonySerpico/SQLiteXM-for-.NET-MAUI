@@ -70,8 +70,8 @@ initialization. SQLiteXM handles concurrent and repeated calls safely.
 You can call `StartInitialization` from anywhere (including headless 
 startup paths like Android `BroadcastReceiver`s or iOS background handlers). You do not need to synchronize 
 calls to `StartInitialization` either - SQLiteXM handles this internally. And it is safe to call multiple 
-times and concurrently; only the first call actually performs initialization. Subsequent calls wait until 
-initialization completes or return immediately if initialization has already completed.
+times and concurrently; only the first call actually performs initialization. Subsequent calls return 
+immediately without doing any work. To wait for initialization to finish, await `EnsureReadyAsync()`.
 
 ## Verifying Database Initialization Has Completed
 
@@ -270,7 +270,7 @@ RegisterEntitiesAsync():
 3. When `SxmDatabase.RegisterEntitiesAsync` finishes processing, the database is ready for use.
 4. You can call these methods at any point in your app's processing cycle you choose.
 5. `SxmDatabase.RegisterEntitiesAsync` does not need to be called immediately after `SxmDatabase.InitializeAsync`. It can be called anytime after.
-6. If `SxmDatabase.InitializeAsync` throws an exception, do not attempt to run `SxmDatabase.RegisterEntitiesAsync`. Doing so may permanently corrupt the database schema.
+6. If `SxmDatabase.InitializeAsync` throws an exception, `SxmDatabase.RegisterEntitiesAsync` will throw an `InvalidOperationException` until `InitializeAsync` has succeeded. No schema changes are made. Resolve the initialization failure first, then call both methods again in order.
 7. Do not run any code that attempts to interact with the database until both methods have successfully completed.
 
 
