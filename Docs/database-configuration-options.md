@@ -21,6 +21,7 @@ This guide describes these options and how they are applied in your app.
 - [Database Options](#database-options)
 - [Recommended Starting Configuration](#recommended-starting-configuration)
 - [Complete Configuration Example](#complete-configuration-example)
+- [Option Validation](#option-validation)
 
 **SQLite PRAGMA Settings**
 - [Foreign Key Enforcement](#foreign-key-enforcement)
@@ -108,7 +109,7 @@ The following table lists all options in `SxmDatabaseOptions` and their defaults
 | [`EnableConnectionPooling`](#connection-pooling) | `true`                                    | **`true`** for most applications                                                       |
 | [`DefaultTimeout`](#default-timeout) | `30 seconds`                              |**30 seconds** is a reasonable starting point for general application workloads         |
 | [`EnableLogging`](#logging) | `false`                                   | **`true` during development;** `false` if production logging is not desired                 |
-| [`DatabaseFolderOverride`](#databasefolderoverride) | LocalApplicationData                      | Usually leave at the default application-local location                                     |
+| [`DatabaseFolderOverride`](#databasefolderoverride) | SQLiteXM folder inside LocalApplicationData                      | Usually leave at the default application-local location                                     |
 | [`OnConnectionOpened(...)`](#onconnectionopened) | None registered                           | Use only when connection-specific initialization, verification, or custom logic is required |
 | [`OnConnectionClosed(...)`](#onconnectionclosed) | None registered                           | Use only when connection-close handling, cleanup, or instrumentation is required            |
 | [`OnSchemaSynchronized(...)`](#onschemasynchronized) | None registered                         | Use when you want to log or audit the DDL SQLiteXM runs while creating or upgrading tables   |
@@ -173,8 +174,8 @@ It is provided as a reference and is not intended as a recommended configuration
         EnableLogging = false,
 
         // ✅ Secure, app-isolated database path for mobile/desktop
-        // Store database in user's local application data folder
-        DatabaseFolderOverride = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+        // Store database directly in user's application data folder
+        DatabaseFolderOverride = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
     };
 
     // The lifecycle hooks below are optional and can be used to run custom logic when a connection 
@@ -214,6 +215,53 @@ It is provided as a reference and is not intended as a recommended configuration
     });
 
 ```
+
+---
+
+## Option Validation
+
+SQLiteXM checks the values in `SxmDatabaseOptions` at the very start of initialization, before any database
+file is created or opened. Options you leave unset are not checked, because the defaults are always valid.
+A problem with a value you did set is handled in one of two ways:
+
+- **Errors stop initialization.** A value that cannot work makes initialization fail with an `ArgumentException`.
+  The message lists every invalid option, not only the first, so you can correct them all in one pass.
+  `StartInitialization(...)` runs in the background, so the exception reaches you when you await
+  `SxmDatabase.EnsureReadyAsync()`. `InitializeAsync(...)` throws it directly. An option error is not written
+  to the log file, because the log file is set up later in initialization.
+- **Warnings are only logged.** A value that is valid but unusual or risky does not stop initialization.
+  SQLiteXM writes the warnings to its log file later in initialization, after the databases have been set up,
+  and only when `EnableLogging` is `true` (see [Logging](#logging)). With logging off, warnings are not reported anywhere.
+
+An error message looks like this:
+
+```text
+SxmDatabaseOptions validation failed with 2 error(s):
+  [1] CacheSize must be > 0 KB. Current: 0 KB
+  [2] DatabaseFolderOverride must be an absolute path. Current: 'data\db' (Parameter 'SxmDatabaseOptions')
+```
+
+The table shows what is checked for each option:
+
+| Option | Error (initialization fails) | Warning (logged only) |
+|---|---|---|
+| `BusyTimeout` | Below `0`, or above 2,147,483,647 ms | Above 60,000 ms (1 minute) |
+| `CacheSize` | `0` or below, or above 1,048,576 KB (1 GB) | Below 2,048 KB (2 MB), or above 102,400 KB (100 MB) |
+| `WalAutoCheckpoint` | Below `0`, or above 1,000,000 pages | From 1 to 99 pages, or above 10,000 pages |
+| `DefaultTimeout` | Below `0` | `0`, or above 300 seconds (5 minutes) |
+| `CheckPointWalMaxSize` | `0` or below, or above 1,048,576 KB (1 GB) | Below 2,048 KB, above 102,400 KB, or below the WAL file's normal size (see [CheckPointWalMaxSize](#checkpointwalmaxsize)) |
+| `JournalModeOption`, `SynchronousModeOption`, `TempStore`, `CheckPointConnection` | A value that is not a member of the enum, for example a number cast to the enum type | `JournalModeOption` set to `Off` or `Memory`; `SynchronousModeOption` set to `Off` or `Extra` |
+| `DatabaseFolderOverride` | A relative path, or a path that contains characters not allowed in a path | — |
+
+SQLiteXM also warns about combinations of options that do not fit together:
+
+- `JournalModeOption` is set to a mode other than `Wal`, but an option that only applies to WAL mode is also set
+  (`WalAutoCheckpoint`, `CheckPointWalMaxSize`, or `CheckPointConnection` other than `Off`).
+- `JournalModeOption` is `Wal` and `WalAutoCheckpoint` is `0`, which turns off SQLite's automatic checkpointing.
+- `JournalModeOption` is `Wal` and neither `WalAutoCheckpoint` nor `CheckPointConnection` is set. This one is only a
+  reminder that the defaults will be used. The [Recommended Starting Configuration](#recommended-starting-configuration)
+  produces it, and no action is needed.
+- `EnableConnectionPooling` is `false` and `BusyTimeout` is greater than `0`.
 
 ---
 
@@ -451,14 +499,25 @@ SxmDatabaseOptions options = new SxmDatabaseOptions
 **Type:** `bool?`  
 **Default:** `false`
 
-Enables SQLiteXM internal logging.
+Enables SQLiteXM's log file. SQLiteXM does not record every database operation. It records the errors it
+encounters and its own warnings, such as the option warnings described in [Option Validation](#option-validation).
+Each entry contains the time, the operation involved and the exception details.
 
 ```csharp
 SxmDatabaseOptions options = new SxmDatabaseOptions
 {
-	EnableLogging = true  // Log database operations
+	EnableLogging = true  // Write SQLiteXM errors and warnings to a log file
 };
 ```
+
+**Log file location:** entries are written to a file named `<default database name>.log` in the database folder,
+next to the database files. For example, when the default database is named `MainDb`, the file is `MainDb.log`.
+The database folder is the `SQLiteXM` folder inside `LocalApplicationData`, unless you set
+[`DatabaseFolderOverride`](#databasefolderoverride). All entries go to this one file, including entries about
+other databases.
+
+When the file grows beyond 4 MB, it is renamed to `<default database name>.old.log`, replacing any earlier file
+of that name, and a new log file is started. At most two log files exist at a time.
 
 ---
 
@@ -493,7 +552,7 @@ SxmDatabaseOptions options = new SxmDatabaseOptions
 {
 	JournalModeOption = SxmJournalMode.Wal,
 	CheckPointConnection = CheckPointConnection.MaxSize,
-	CheckPointWalMaxSize = 2048  // Checkpoint when connection closes if WAL > 2048 KB (2 MB)
+	CheckPointWalMaxSize = 8192  // Checkpoint when connection closes if WAL > 8192 KB (8 MB)
 };
 ```
 
@@ -513,13 +572,29 @@ Has no effect unless `CheckPointConnection` is `MaxSize`.
 SxmDatabaseOptions options = new SxmDatabaseOptions
 {
 	CheckPointConnection = CheckPointConnection.MaxSize,
-	CheckPointWalMaxSize = 2048  // Checkpoint when connection closes if WAL > 2048 KB (2 MB)
+	JournalModeOption = SxmJournalMode.Wal,
+	CheckPointWalMaxSize = 8192  // Checkpoint when connection closes if WAL > 8192 KB (8 MB)
 };
 ```
 
 **Recommendations:**
-- **Mobile apps:** 64 KB - 256 KB (keep storage usage low)
-- **Desktop apps:** 256 KB - 1 MB
+
+Set `CheckPointWalMaxSize` to about **2–4 times the WAL file's normal size**.
+
+The WAL file's normal size is roughly `WalAutoCheckpoint` × 4 KB (4 KB is SQLite's default page size). SQLite's automatic 
+checkpoint copies changes into the database but does not shrink the WAL file; it reuses the file from the start. The WAL file 
+therefore normally stays at about that size, and that is not a sign of a problem.
+
+A threshold below the normal size works against you: SQLiteXM would force a truncate checkpoint on almost every connection close, 
+before SQLite's automatic checkpoint ever gets a chance to run.
+
+| Profile | `WalAutoCheckpoint` | Normal WAL size | Suggested `CheckPointWalMaxSize` |
+|---|---|---|---|
+| Mobile apps | 250–500 pages | 1–2 MB | 2048–8192 KB (2–8 MB) |
+| Desktop apps | 1000–2000 pages (1000 is SQLite's default) | 4–8 MB | 8192–32768 KB (8–32 MB) |
+
+When `EnableLogging` is `true`, SQLiteXM logs a warning during initialization if `CheckPointWalMaxSize` is smaller than the WAL file's 
+normal size.
 
 ---
 
@@ -649,7 +724,7 @@ so keep handlers short and defensive.
 
 **Property:** `DatabaseFolderOverride`  
 **Type:** `string?`  
-**Default:** `null` (Environment.SpecialFolder.LocalApplicationData)
+**Default:** `null` (SQLiteXM folder inside Environment.SpecialFolder.LocalApplicationData)
 
 Override the default database file location.
 
@@ -657,7 +732,7 @@ Override the default database file location.
 SxmDatabaseOptions options = new SxmDatabaseOptions
 {
 	DatabaseFolderOverride = Environment.GetFolderPath(
-		Environment.SpecialFolder.LocalApplicationData
+		Environment.SpecialFolder.ApplicationData
 	)
 };
 ```
@@ -675,16 +750,9 @@ DatabaseFolderOverride = Environment.GetFolderPath(
 	Environment.SpecialFolder.ApplicationData
 )
 
-// Local application data (roaming disabled)
-DatabaseFolderOverride = Environment.GetFolderPath(
-	Environment.SpecialFolder.LocalApplicationData
-)
-
 // Custom path
 DatabaseFolderOverride = Path.Combine(
-	FileSystem.AppDataDirectory, 
-	"databases"
-)
+	FileSystem.AppDataDirectory, "databases")
 ```
 
 ---
@@ -728,8 +796,10 @@ BusyTimeout = 5000  // 5 seconds
 
 ```csharp
 // ✅ Keep WAL file size manageable on mobile
+WalAutoCheckpoint = 250,      // WAL normally stays at about 1 MB
 CheckPointConnection = CheckPointConnection.MaxSize,
-CheckPointWalMaxSize = 2048  // 2048 KB (2 MB)
+JournalModeOption = SxmJournalMode.Wal,
+CheckPointWalMaxSize = 2048   // 2048 KB (2 MB) - about twice the normal WAL size
 ```
 
 ### 6. **Verify Settings with Hooks**
@@ -746,10 +816,10 @@ options.OnConnectionOpened(connection =>
 
 ```csharp
 // Small database (< 10 MB)
-CacheSize = 512  // 512 KB
+CacheSize = 2048  // 2 MB
 
 // Medium database (10-100 MB)
-CacheSize = 2048  // 2 MB
+CacheSize = 4096  // 4 MB
 
 // Large database (> 100 MB)
 CacheSize = 8192  // 8 MB
@@ -788,10 +858,10 @@ SxmDatabaseOptions options = new SxmDatabaseOptions
 	SynchronousModeOption = SxmSynchronousMode.Normal,
 	BusyTimeout = 10000,
 	CacheSize = 16384,  // 16 MB
-	WalAutoCheckpoint = 5000,
+	WalAutoCheckpoint = 5000,  // WAL normally stays at about 20 MB
 	TempStore = SxmTempStore.Memory,
 	CheckPointConnection = CheckPointConnection.MaxSize,
-	CheckPointWalMaxSize = 4096,  // 4096 KB (4 MB)
+	CheckPointWalMaxSize = 40960,  // 40960 KB (40 MB) - about twice the normal WAL size
 	EnableConnectionPooling = true,
 	DefaultTimeout = 60
 };

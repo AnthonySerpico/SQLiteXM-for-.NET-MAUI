@@ -39,8 +39,8 @@ namespace SQLiteXM
         /// <param name="transaction">The transaction to push onto the ambient stack. Must not be null.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="transaction"/> is null.</exception>
         /// <remarks>
-        /// If there is no ambient stack for the current logical execution context, a new stack
-        /// is created and assigned to the underlying <see cref="_slot"/>. This method preserves
+        /// A new stack is created and assigned to the underlying <see cref="_slot"/> when the current logical
+        /// execution context has no ambient stack, or has only an empty one. This method preserves
         /// strict LIFO semantics — callers should ensure they call <see cref="Pop(SxmSqlTransaction)"/>
         /// or <see cref="TryRemove(SxmSqlTransaction)"/> to remove the pushed transaction when finished.
         /// </remarks>
@@ -57,7 +57,13 @@ namespace SQLiteXM
                     "Complete or dispose the outer transaction first, or use explicit transaction parameters instead of ambient transactions.");
             }
 
-            if (stack == null)
+            // Start a new stack when there is none, or when the inherited one is empty.
+            // An emptied stack can still be referenced by other async flows: when a transaction ends, the
+            // flow that created it keeps its reference to the same Stack object, and tasks it starts later
+            // inherit that reference. Pushing into the shared object would make this transaction ambient
+            // for those flows too, so parallel transactions would join each other and share one connection.
+            // Assigning a new stack keeps the transaction visible only to this flow and the work it starts.
+            if (stack == null || stack.Count == 0)
             {
                 stack = new Stack<SxmSqlTransaction>();
                 _slot.Value = stack;

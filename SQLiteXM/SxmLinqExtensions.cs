@@ -83,7 +83,9 @@ namespace SQLiteXM
     /// Re-exported Linq helpers in the <c>SQLiteXM</c> namespace so library consumers
     /// don't need to add <c>using LinqToDB</c>.
     /// All canonical helpers target <see cref="SxmTable{T}"/>; forwarding overloads for <see cref="IQueryable{T}"/>
-    /// are provided to enable fluent chaining after Where/Select.
+    /// are provided to enable fluent chaining after Where/Select. The read-only forwarding overloads place
+    /// no constraint on the element type, so they also accept projections to value types such as
+    /// <c>Select(o =&gt; o.Amount)</c>.
     /// </summary>
     public static class SxmLinqExtensions
     {
@@ -93,6 +95,7 @@ namespace SQLiteXM
         /// <summary>
         /// Starts a LinqToDB update builder for the supplied <see cref="SxmTable{T}"/>.
         /// The update executes immediately within the context transaction when UpdateAsync is called.
+        /// <para>Example: <c>await ctx.GetTable&lt;Person&gt;().Set(p =&gt; p.IsActive, true).UpdateAsync();</c></para>
         /// </summary>
         public static SxmUpdateSet<T> Set<T, TProp>(this SxmTable<T> query, Expression<Func<T, TProp>> setter, TProp value)
             where T : class
@@ -112,6 +115,7 @@ namespace SQLiteXM
         /// <summary>
         /// Starts a LinqToDB update builder for the supplied <see cref="SxmTable{T}"/> using expression value provider.
         /// The update executes immediately within the context transaction when UpdateAsync is called.
+        /// <para>Example: <c>await ctx.GetTable&lt;Person&gt;().Set(p =&gt; p.Score, p =&gt; p.Score + 1).UpdateAsync();</c></para>
         /// </summary>
         public static SxmUpdateSet<T> Set<T, TProp>(this SxmTable<T> query, Expression<Func<T, TProp>> setter, Expression<Func<T, TProp>> expression)
             where T : class
@@ -129,6 +133,7 @@ namespace SQLiteXM
         /// <summary>
         /// Starts a LinqToDB update builder for the supplied <see cref="IQueryable{T}"/>.
         /// Automatically recovers SxmTransaction from LINQ chains for transactional bulk updates.
+        /// <para>Example: <c>await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).Set(p =&gt; p.IsActive, false).UpdateAsync();</c></para>
         /// </summary>
         public static SxmUpdateSet<T> Set<T, TProp>(this IQueryable<T> query, Expression<Func<T, TProp>> setter, TProp value)
             where T : class
@@ -147,6 +152,7 @@ namespace SQLiteXM
         /// <summary>
         /// Starts a LinqToDB update builder for the supplied <see cref="IQueryable{T}"/> using expression value provider.
         /// Automatically recovers SxmTransaction from LINQ chains for transactional bulk updates.
+        /// <para>Example: <c>await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).Set(p =&gt; p.Score, p =&gt; p.Score + 1).UpdateAsync();</c></para>
         /// </summary>
         public static SxmUpdateSet<T> Set<T, TProp>(this IQueryable<T> query, Expression<Func<T, TProp>> setter, Expression<Func<T, TProp>> expression)
             where T : class
@@ -165,6 +171,7 @@ namespace SQLiteXM
         /// <summary>
         /// Inserts many new entities using multi-row <c>INSERT ... VALUES (...), (...) RETURNING id</c>
         /// statements, executed immediately inside the owning <see cref="SxmTransaction"/>.
+        /// <para>Example: <c>await ctx.GetTable&lt;Person&gt;().BulkInsertAsync(people);</c></para>
         /// </summary>
         /// <remarks>
         /// <para>
@@ -207,6 +214,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously materializes the rows from the provided <see cref="SxmTable{T}"/> to a list.
+        /// <para>Example: <c>List&lt;Person&gt; people = await ctx.GetTable&lt;Person&gt;().ToListAsync();</c></para>
         /// </summary>
         public static Task<List<T>> ToListAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -218,6 +226,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously materializes the rows from the provided <see cref="SxmTable{T}"/> to an array.
+        /// <para>Example: <c>Person[] people = await ctx.GetTable&lt;Person&gt;().ToArrayAsync();</c></para>
         /// </summary>
         public static Task<T[]> ToArrayAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -229,6 +238,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().FirstAsync();</c></para>
         /// </summary>
         public static Task<T> FirstAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -240,6 +250,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element or default from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().FirstOrDefaultAsync();</c></para>
         /// </summary>
         public static Task<T?> FirstOrDefaultAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -251,6 +262,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the single element from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().SingleAsync();</c></para>
         /// </summary>
         public static Task<T> SingleAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -262,6 +274,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the single element or default from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().SingleOrDefaultAsync();</c></para>
         /// </summary>
         public static Task<T?> SingleOrDefaultAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -273,6 +286,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously counts elements from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>int count = await ctx.GetTable&lt;Person&gt;().CountAsync();</c></para>
         /// </summary>
         public static Task<int> CountAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -284,6 +298,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether any element exists in the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>bool hasPeople = await ctx.GetTable&lt;Person&gt;().AnyAsync();</c></para>
         /// </summary>
         public static Task<bool> AnyAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -295,6 +310,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether all elements satisfy the predicate for the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>bool allActive = await ctx.GetTable&lt;Person&gt;().AllAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<bool> AllAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
             where T : class
@@ -307,6 +323,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the maximum value from the provided <see cref="SxmTable{T}"/> using the specified selector.
+        /// <para>Example: <c>int highestScore = await ctx.GetTable&lt;Person&gt;().MaxAsync(p =&gt; p.Score);</c></para>
         /// </summary>
         public static Task<TResult?> MaxAsync<T, TResult>(this SxmTable<T> table, Expression<Func<T, TResult>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -319,6 +336,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the minimum value from the provided <see cref="SxmTable{T}"/> using the specified selector.
+        /// <para>Example: <c>int lowestScore = await ctx.GetTable&lt;Person&gt;().MinAsync(p =&gt; p.Score);</c></para>
         /// </summary>
         public static Task<TResult?> MinAsync<T, TResult>(this SxmTable<T> table, Expression<Func<T, TResult>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -331,6 +349,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the number of elements in the provided <see cref="SxmTable{T}"/> as a 64-bit integer.
+        /// <para>Example: <c>long count = await ctx.GetTable&lt;Person&gt;().LongCountAsync();</c></para>
         /// </summary>
         public static Task<long> LongCountAsync<T>(this SxmTable<T> table, CancellationToken cancellationToken = default)
             where T : class
@@ -342,6 +361,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether the sequence contains the specified element.
+        /// <para>Example: <c>bool containsPerson = await ctx.GetTable&lt;Person&gt;().ContainsAsync(person);</c></para>
         /// </summary>
         public static Task<bool> ContainsAsync<T>(this SxmTable<T> table, T item, CancellationToken cancellationToken = default)
             where T : class
@@ -355,6 +375,7 @@ namespace SQLiteXM
         /// Executes a bulk delete immediately inside the context transaction (started lazily on the
         /// first write). The transaction auto-commits when the context is disposed without errors, or
         /// can be committed early via <see cref="SxmTransaction.CommitTransactionAsync"/>.
+        /// <para>Example: <c>int deleted = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; !p.IsActive).DeleteAsync();</c></para>
         /// </summary>
         /// <returns>The number of rows deleted (0 when the context is faulted and the operation was skipped).</returns>
         /// <exception cref="InvalidOperationException">Thrown when no SxmTransaction is available.</exception>
@@ -433,9 +454,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously materializes the query to a list (forwarding overload for IQueryable).
+        /// <para>Example: <c>List&lt;Person&gt; activePeople = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).ToListAsync();</c></para>
         /// </summary>
         public static Task<List<T>> ToListAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.ToListAsync(query, cancellationToken);
@@ -443,9 +464,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously materializes the query to an array (forwarding overload for IQueryable).
+        /// <para>Example: <c>Person[] activePeople = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).ToArrayAsync();</c></para>
         /// </summary>
         public static Task<T[]> ToArrayAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.ToArrayAsync(query, cancellationToken);
@@ -453,9 +474,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element (forwarding overload for IQueryable).
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).FirstAsync();</c></para>
         /// </summary>
         public static Task<T> FirstAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.FirstAsync(query, cancellationToken);
@@ -463,9 +484,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element or default (forwarding overload for IQueryable).
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).FirstOrDefaultAsync();</c></para>
         /// </summary>
         public static Task<T?> FirstOrDefaultAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.FirstOrDefaultAsync(query, cancellationToken);
@@ -473,9 +494,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the single element (forwarding overload for IQueryable).
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.Id == id).SingleAsync();</c></para>
         /// </summary>
         public static Task<T> SingleAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.SingleAsync(query, cancellationToken);
@@ -483,9 +504,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the single element or default (forwarding overload for IQueryable).
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.Id == id).SingleOrDefaultAsync();</c></para>
         /// </summary>
         public static Task<T?> SingleOrDefaultAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.SingleOrDefaultAsync(query, cancellationToken);
@@ -493,9 +514,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously counts elements (forwarding overload for IQueryable).
+        /// <para>Example: <c>int activeCount = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).CountAsync();</c></para>
         /// </summary>
         public static Task<int> CountAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.CountAsync(query, cancellationToken);
@@ -503,9 +524,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether any element exists (forwarding overload for IQueryable).
+        /// <para>Example: <c>bool hasPeople = await ctx.GetTable&lt;Person&gt;().AnyAsync();</c></para>
         /// </summary>
         public static Task<bool> AnyAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.AnyAsync(query, cancellationToken);
@@ -513,9 +534,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether all elements satisfy the predicate (forwarding overload for IQueryable).
+        /// <para>Example: <c>bool allActive = await ctx.GetTable&lt;Person&gt;().AllAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<bool> AllAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (predicate == null) throw new ArgumentNullException(nameof(predicate));
@@ -524,9 +545,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the maximum value using the specified selector (forwarding overload for IQueryable).
+        /// <para>Example: <c>int highestScore = await ctx.GetTable&lt;Person&gt;().MaxAsync(p =&gt; p.Score);</c></para>
         /// </summary>
         public static Task<TResult?> MaxAsync<T, TResult>(this IQueryable<T> query, Expression<Func<T, TResult>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -535,9 +556,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the minimum value using the specified selector (forwarding overload for IQueryable).
+        /// <para>Example: <c>int lowestScore = await ctx.GetTable&lt;Person&gt;().MinAsync(p =&gt; p.Score);</c></para>
         /// </summary>
         public static Task<TResult?> MinAsync<T, TResult>(this IQueryable<T> query, Expression<Func<T, TResult>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -546,9 +567,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the number of elements as a 64-bit integer (forwarding overload for IQueryable).
+        /// <para>Example: <c>long count = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).LongCountAsync();</c></para>
         /// </summary>
         public static Task<long> LongCountAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.LongCountAsync(query, cancellationToken);
@@ -556,9 +577,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether the sequence contains the specified element (forwarding overload for IQueryable).
+        /// <para>Example: <c>bool containsPerson = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).ContainsAsync(person);</c></para>
         /// </summary>
         public static Task<bool> ContainsAsync<T>(this IQueryable<T> query, T item, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.ContainsAsync(query, item, cancellationToken);
@@ -568,6 +589,7 @@ namespace SQLiteXM
         /// Asynchronously deletes matching rows for the provided query.
         /// Automatically recovers SxmTransaction from LINQ chains so the delete executes
         /// immediately inside the context transaction and returns the real row count.
+        /// <para>Example: <c>int deleted = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; !p.IsActive).DeleteAsync();</c></para>
         /// </summary>
         public static Task<int> DeleteAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
             where T : class
@@ -589,6 +611,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average over the provided selector for the supplied <see cref="SxmTable{T}"/> returning double.
+        /// <para>Example: <c>double averageScore = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (double)p.Score);</c></para>
         /// </summary>
         public static Task<double> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, double>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -601,6 +624,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable double.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (double?)p.Score);</c></para>
         /// </summary>
         public static Task<double?> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, double?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -613,6 +637,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average over the provided selector for the supplied <see cref="SxmTable{T}"/> returning float.
+        /// <para>Example: <c>float average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (float)p.Score);</c></para>
         /// </summary>
         public static Task<float> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, float>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -625,6 +650,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable float.
+        /// <para>Example: <c>float? average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (float?)p.Score);</c></para>
         /// </summary>
         public static Task<float?> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, float?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -637,6 +663,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average over the provided selector for the supplied <see cref="SxmTable{T}"/> returning decimal.
+        /// <para>Example: <c>decimal average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (decimal)p.Score);</c></para>
         /// </summary>
         public static Task<decimal> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, decimal>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -649,6 +676,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable decimal.
+        /// <para>Example: <c>decimal? average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (decimal?)p.Score);</c></para>
         /// </summary>
         public static Task<decimal?> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, decimal?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -663,9 +691,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average of the <see cref="double"/> values returned by the selector (forwarding overload for IQueryable).
+        /// <para>Example: <c>double averageScore = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (double)p.Score);</c></para>
         /// </summary>
         public static Task<double> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, double>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -675,9 +703,9 @@ namespace SQLiteXM
         /// <summary>
         /// Asynchronously computes the average of the nullable <see cref="double"/> values returned by the selector
         /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (double?)p.Score);</c></para>
         /// </summary>
         public static Task<double?> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, double?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -686,9 +714,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average of the <see cref="float"/> values returned by the selector (forwarding overload for IQueryable).
+        /// <para>Example: <c>float average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (float)p.Score);</c></para>
         /// </summary>
         public static Task<float> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, float>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -698,9 +726,9 @@ namespace SQLiteXM
         /// <summary>
         /// Asynchronously computes the average of the nullable <see cref="float"/> values returned by the selector
         /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>float? average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (float?)p.Score);</c></para>
         /// </summary>
         public static Task<float?> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, float?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -709,9 +737,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the average of the <see cref="decimal"/> values returned by the selector (forwarding overload for IQueryable).
+        /// <para>Example: <c>decimal average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (decimal)p.Score);</c></para>
         /// </summary>
         public static Task<decimal> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, decimal>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -721,9 +749,9 @@ namespace SQLiteXM
         /// <summary>
         /// Asynchronously computes the average of the nullable <see cref="decimal"/> values returned by the selector
         /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>decimal? average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (decimal?)p.Score);</c></para>
         /// </summary>
         public static Task<decimal?> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, decimal?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -732,6 +760,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning int.
+        /// <para>Example: <c>int totalScore = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; p.Score);</c></para>
         /// </summary>
         /// <typeparam name="T">Element type.</typeparam>
         /// <param name="table">Table to query.</param>
@@ -749,6 +778,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable int.
+        /// <para>Example: <c>int? total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (int?)p.Score);</c></para>
         /// </summary>
         public static Task<int?> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, int?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -761,6 +791,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning long.
+        /// <para>Example: <c>long total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (long)p.Score);</c></para>
         /// </summary>
         public static Task<long> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, long>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -773,6 +804,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable long.
+        /// <para>Example: <c>long? total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (long?)p.Score);</c></para>
         /// </summary>
         public static Task<long?> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, long?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -785,6 +817,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning float.
+        /// <para>Example: <c>float total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (float)p.Score);</c></para>
         /// </summary>
         public static Task<float> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, float>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -797,6 +830,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable float.
+        /// <para>Example: <c>float? total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (float?)p.Score);</c></para>
         /// </summary>
         public static Task<float?> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, float?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -809,6 +843,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning double.
+        /// <para>Example: <c>double total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (double)p.Score);</c></para>
         /// </summary>
         public static Task<double> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, double>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -821,6 +856,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable double.
+        /// <para>Example: <c>double? total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (double?)p.Score);</c></para>
         /// </summary>
         public static Task<double?> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, double?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -833,6 +869,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning decimal.
+        /// <para>Example: <c>decimal total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (decimal)p.Score);</c></para>
         /// </summary>
         public static Task<decimal> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, decimal>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -845,6 +882,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously computes the sum over the provided selector for the supplied <see cref="SxmTable{T}"/> returning nullable decimal.
+        /// <para>Example: <c>decimal? total = await ctx.GetTable&lt;Person&gt;().SumAsync(p =&gt; (decimal?)p.Score);</c></para>
         /// </summary>
         public static Task<decimal?> SumAsync<T>(this SxmTable<T> table, Expression<Func<T, decimal?>> selector, CancellationToken cancellationToken = default)
             where T : class
@@ -859,9 +897,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (int).
+        /// <para>Example: <c>int totalScore = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; p.Score);</c></para>
         /// </summary>
         public static Task<int> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, int>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -870,9 +908,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (int?).
+        /// <para>Example: <c>int? total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (int?)p.Score);</c></para>
         /// </summary>
         public static Task<int?> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, int?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -881,9 +919,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (long).
+        /// <para>Example: <c>long total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (long)p.Score);</c></para>
         /// </summary>
         public static Task<long> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, long>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -892,9 +930,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (long?).
+        /// <para>Example: <c>long? total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (long?)p.Score);</c></para>
         /// </summary>
         public static Task<long?> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, long?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -903,9 +941,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (float).
+        /// <para>Example: <c>float total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (float)p.Score);</c></para>
         /// </summary>
         public static Task<float> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, float>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -914,9 +952,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (float?).
+        /// <para>Example: <c>float? total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (float?)p.Score);</c></para>
         /// </summary>
         public static Task<float?> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, float?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -925,9 +963,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (double).
+        /// <para>Example: <c>double total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (double)p.Score);</c></para>
         /// </summary>
         public static Task<double> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, double>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -936,9 +974,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (double?).
+        /// <para>Example: <c>double? total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (double?)p.Score);</c></para>
         /// </summary>
         public static Task<double?> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, double?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -947,9 +985,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (decimal).
+        /// <para>Example: <c>decimal total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (decimal)p.Score);</c></para>
         /// </summary>
         public static Task<decimal> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, decimal>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -958,9 +996,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to compute sum asynchronously (decimal?).
+        /// <para>Example: <c>decimal? total = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).SumAsync(p =&gt; (decimal?)p.Score);</c></para>
         /// </summary>
         public static Task<decimal?> SumAsync<T>(this IQueryable<T> query, Expression<Func<T, decimal?>> selector, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (selector == null) throw new ArgumentNullException(nameof(selector));
@@ -969,6 +1007,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously materializes the query to a dictionary using the specified key selector.
+        /// <para>Example: <c>Dictionary&lt;int, Person&gt; peopleById = await ctx.GetTable&lt;Person&gt;().ToDictionaryAsync(p =&gt; p.Id);</c></para>
         /// </summary>
         /// <typeparam name="T">Element type.</typeparam>
         /// <typeparam name="TKey">Key type.</typeparam>
@@ -1002,6 +1041,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously materializes the query to a dictionary using the specified key and element selectors.
+        /// <para>Example: <c>Dictionary&lt;int, string&gt; namesById = await ctx.GetTable&lt;Person&gt;().ToDictionaryAsync(p =&gt; p.Id, p =&gt; p.Name);</c></para>
         /// </summary>
         /// <typeparam name="T">Element type.</typeparam>
         /// <typeparam name="TKey">Key type.</typeparam>
@@ -1038,9 +1078,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to produce a dictionary asynchronously.
+        /// <para>Example: <c>Dictionary&lt;int, Person&gt; peopleById = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).ToDictionaryAsync(p =&gt; p.Id);</c></para>
         /// </summary>
         public static async Task<Dictionary<TKey, T>> ToDictionaryAsync<T, TKey>(this IQueryable<T> query, Expression<Func<T, TKey>> keySelector, CancellationToken cancellationToken = default)
-            where T : class
             where TKey : notnull
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
@@ -1062,9 +1102,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Forwarding overload for <see cref="IQueryable{T}"/> to produce a dictionary asynchronously with element selector.
+        /// <para>Example: <c>Dictionary&lt;int, string&gt; namesById = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).ToDictionaryAsync(p =&gt; p.Id, p =&gt; p.Name);</c></para>
         /// </summary>
         public static async Task<Dictionary<TKey, TElement>> ToDictionaryAsync<T, TKey, TElement>(this IQueryable<T> query, Expression<Func<T, TKey>> keySelector, Expression<Func<T, TElement>> elementSelector, CancellationToken cancellationToken = default)
-            where T : class
             where TKey : notnull
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
@@ -1090,6 +1130,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element that matches the predicate from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().FirstAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<T> FirstAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
             where T : class
@@ -1102,6 +1143,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element that matches the predicate or default from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().FirstOrDefaultAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<T?> FirstOrDefaultAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
             where T : class
@@ -1114,6 +1156,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the single element that matches the predicate from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().SingleAsync(p =&gt; p.Id == id);</c></para>
         /// </summary>
         public static Task<T> SingleAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
             where T : class
@@ -1126,6 +1169,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the single element that matches the predicate or default from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().SingleOrDefaultAsync(p =&gt; p.Id == id);</c></para>
         /// </summary>
         public static Task<T?> SingleOrDefaultAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
             where T : class
@@ -1138,6 +1182,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether any element that matches the predicate exists in the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>bool hasActivePeople = await ctx.GetTable&lt;Person&gt;().AnyAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<bool> AnyAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
             where T : class
@@ -1150,6 +1195,7 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously counts elements that match the predicate from the provided <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>int activeCount = await ctx.GetTable&lt;Person&gt;().CountAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<int> CountAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
             where T : class
@@ -1164,9 +1210,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element matching the predicate (forwarding overload for IQueryable).
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().FirstAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<T> FirstAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (predicate == null) throw new ArgumentNullException(nameof(predicate));
@@ -1175,9 +1221,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously returns the first element matching the predicate, or default if none match (forwarding overload for IQueryable).
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().FirstOrDefaultAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<T?> FirstOrDefaultAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (predicate == null) throw new ArgumentNullException(nameof(predicate));
@@ -1187,9 +1233,9 @@ namespace SQLiteXM
         /// <summary>
         /// Asynchronously returns the single element matching the predicate (forwarding overload for IQueryable).
         /// Throws if no element or more than one element matches.
+        /// <para>Example: <c>Person person = await ctx.GetTable&lt;Person&gt;().SingleAsync(p =&gt; p.Id == id);</c></para>
         /// </summary>
         public static Task<T> SingleAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (predicate == null) throw new ArgumentNullException(nameof(predicate));
@@ -1199,9 +1245,9 @@ namespace SQLiteXM
         /// <summary>
         /// Asynchronously returns the single element matching the predicate, or default if none match (forwarding overload for IQueryable).
         /// Throws if more than one element matches.
+        /// <para>Example: <c>Person? person = await ctx.GetTable&lt;Person&gt;().SingleOrDefaultAsync(p =&gt; p.Id == id);</c></para>
         /// </summary>
         public static Task<T?> SingleOrDefaultAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (predicate == null) throw new ArgumentNullException(nameof(predicate));
@@ -1210,9 +1256,9 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously determines whether any element satisfies the predicate (forwarding overload for IQueryable).
+        /// <para>Example: <c>bool hasActivePeople = await ctx.GetTable&lt;Person&gt;().AnyAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<bool> AnyAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (predicate == null) throw new ArgumentNullException(nameof(predicate));
@@ -1221,13 +1267,487 @@ namespace SQLiteXM
 
         /// <summary>
         /// Asynchronously counts the elements satisfying the predicate (forwarding overload for IQueryable).
+        /// <para>Example: <c>int activeCount = await ctx.GetTable&lt;Person&gt;().CountAsync(p =&gt; p.IsActive);</c></para>
         /// </summary>
         public static Task<int> CountAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
-            where T : class
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             if (predicate == null) throw new ArgumentNullException(nameof(predicate));
             return LinqToDB.Async.AsyncExtensions.CountAsync(query, predicate, cancellationToken);
+        }
+
+        // ---------- Selector-free AverageAsync overloads for IQueryable ----------
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of <see cref="int"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>IQueryable&lt;int&gt; scores = ctx.GetTable&lt;Person&gt;().Select(p =&gt; p.Score); double average = await scores.AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="int"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values.</returns>
+        public static Task<double> AverageAsync(this IQueryable<int> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of nullable <see cref="int"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (int?)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="int"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values, or <c>null</c>.</returns>
+        public static Task<double?> AverageAsync(this IQueryable<int?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of <see cref="long"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>double average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (long)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="long"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values.</returns>
+        public static Task<double> AverageAsync(this IQueryable<long> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of nullable <see cref="long"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (long?)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="long"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values, or <c>null</c>.</returns>
+        public static Task<double?> AverageAsync(this IQueryable<long?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of <see cref="float"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>float average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (float)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="float"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values.</returns>
+        public static Task<float> AverageAsync(this IQueryable<float> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of nullable <see cref="float"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>float? average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (float?)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="float"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values, or <c>null</c>.</returns>
+        public static Task<float?> AverageAsync(this IQueryable<float?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of <see cref="double"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>double average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (double)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="double"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values.</returns>
+        public static Task<double> AverageAsync(this IQueryable<double> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of nullable <see cref="double"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (double?)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="double"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values, or <c>null</c>.</returns>
+        public static Task<double?> AverageAsync(this IQueryable<double?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of <see cref="decimal"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>decimal average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (decimal)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="decimal"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values.</returns>
+        public static Task<decimal> AverageAsync(this IQueryable<decimal> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of a sequence of nullable <see cref="decimal"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>decimal? average = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (decimal?)p.Score).AverageAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="decimal"/> values to calculate the average of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the average of the sequence of values, or <c>null</c>.</returns>
+        public static Task<decimal?> AverageAsync(this IQueryable<decimal?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, cancellationToken);
+        }
+
+        // ---------- Selector-free SumAsync overloads for IQueryable ----------
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of <see cref="int"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>IQueryable&lt;int&gt; scores = ctx.GetTable&lt;Person&gt;().Select(p =&gt; p.Score); int total = await scores.SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="int"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence.</returns>
+        public static Task<int> SumAsync(this IQueryable<int> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of nullable <see cref="int"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>int? total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (int?)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="int"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence, or <c>null</c>.</returns>
+        public static Task<int?> SumAsync(this IQueryable<int?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of <see cref="long"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>long total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (long)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="long"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence.</returns>
+        public static Task<long> SumAsync(this IQueryable<long> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of nullable <see cref="long"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>long? total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (long?)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="long"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence, or <c>null</c>.</returns>
+        public static Task<long?> SumAsync(this IQueryable<long?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of <see cref="float"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>float total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (float)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="float"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence.</returns>
+        public static Task<float> SumAsync(this IQueryable<float> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of nullable <see cref="float"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>float? total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (float?)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="float"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence, or <c>null</c>.</returns>
+        public static Task<float?> SumAsync(this IQueryable<float?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of <see cref="double"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>double total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (double)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="double"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence.</returns>
+        public static Task<double> SumAsync(this IQueryable<double> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of nullable <see cref="double"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (double?)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="double"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence, or <c>null</c>.</returns>
+        public static Task<double?> SumAsync(this IQueryable<double?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of <see cref="decimal"/> values (forwarding overload for IQueryable).
+        /// <para>Example: <c>decimal total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (decimal)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of <see cref="decimal"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence.</returns>
+        public static Task<decimal> SumAsync(this IQueryable<decimal> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the sum of a sequence of nullable <see cref="decimal"/> values
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>decimal? total = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; (decimal?)p.Score).SumAsync();</c></para>
+        /// </summary>
+        /// <param name="query">The sequence of nullable <see cref="decimal"/> values to calculate the sum of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the sum of the values in the sequence, or <c>null</c>.</returns>
+        public static Task<decimal?> SumAsync(this IQueryable<decimal?> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.SumAsync(query, cancellationToken);
+        }
+
+        // ---------- Selector-free MinAsync / MaxAsync overloads for IQueryable ----------
+
+        /// <summary>
+        /// Asynchronously returns the minimum value in a generic sequence (forwarding overload for IQueryable).
+        /// <para>Example: <c>int lowestScore = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; p.Score).MinAsync();</c></para>
+        /// </summary>
+        /// <typeparam name="T">Element type.</typeparam>
+        /// <param name="query">The sequence to determine the minimum value of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the minimum value in the sequence.</returns>
+        public static Task<T> MinAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.MinAsync(query, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously returns the maximum value in a generic sequence (forwarding overload for IQueryable).
+        /// <para>Example: <c>int highestScore = await ctx.GetTable&lt;Person&gt;().Select(p =&gt; p.Score).MaxAsync();</c></para>
+        /// </summary>
+        /// <typeparam name="T">Element type.</typeparam>
+        /// <param name="query">The sequence to determine the maximum value of.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        /// <returns>A task that returns the maximum value in the sequence.</returns>
+        public static Task<T> MaxAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.MaxAsync(query, cancellationToken);
+        }
+
+
+
+        /// <summary>
+        /// Asynchronously computes the average of the <see cref="int"/> values returned by the selector for the supplied <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>double average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; p.Score);</c></para>
+        /// </summary>
+        public static Task<double> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, int>> selector, CancellationToken cancellationToken = default)
+            where T : class
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            IQueryable<T> innerQuery = table.AsInnerQueryable();
+            return AverageAsync(innerQuery, selector, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of the nullable <see cref="int"/> values returned by the selector for the supplied <see cref="SxmTable{T}"/>.
+        /// Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (int?)p.Score);</c></para>
+        /// </summary>
+        public static Task<double?> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, int?>> selector, CancellationToken cancellationToken = default)
+            where T : class
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            IQueryable<T> innerQuery = table.AsInnerQueryable();
+            return AverageAsync(innerQuery, selector, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of the <see cref="long"/> values returned by the selector for the supplied <see cref="SxmTable{T}"/>.
+        /// <para>Example: <c>double average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (long)p.Score);</c></para>
+        /// </summary>
+        public static Task<double> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, long>> selector, CancellationToken cancellationToken = default)
+            where T : class
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            IQueryable<T> innerQuery = table.AsInnerQueryable();
+            return AverageAsync(innerQuery, selector, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of the nullable <see cref="long"/> values returned by the selector for the supplied <see cref="SxmTable{T}"/>.
+        /// Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().AverageAsync(p =&gt; (long?)p.Score);</c></para>
+        /// </summary>
+        public static Task<double?> AverageAsync<T>(this SxmTable<T> table, Expression<Func<T, long?>> selector, CancellationToken cancellationToken = default)
+            where T : class
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            IQueryable<T> innerQuery = table.AsInnerQueryable();
+            return AverageAsync(innerQuery, selector, cancellationToken);
+        }
+        /// <summary>
+        /// Asynchronously computes the average of the <see cref="int"/> values returned by the selector (forwarding overload for IQueryable).
+        /// <para>Example: <c>double average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; p.Score);</c></para>
+        /// </summary>
+        public static Task<double> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, int>> selector, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, selector, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of the nullable <see cref="int"/> values returned by the selector
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (int?)p.Score);</c></para>
+        /// </summary>
+        public static Task<double?> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, int?>> selector, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, selector, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of the <see cref="long"/> values returned by the selector (forwarding overload for IQueryable).
+        /// <para>Example: <c>double average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (long)p.Score);</c></para>
+        /// </summary>
+        public static Task<double> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, long>> selector, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, selector, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously computes the average of the nullable <see cref="long"/> values returned by the selector
+        /// (forwarding overload for IQueryable). Returns <c>null</c> when the sequence contains no non-null values.
+        /// <para>Example: <c>double? average = await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AverageAsync(p =&gt; (long?)p.Score);</c></para>
+        /// </summary>
+        public static Task<double?> AverageAsync<T>(this IQueryable<T> query, Expression<Func<T, long?>> selector, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            if (selector == null) throw new ArgumentNullException(nameof(selector));
+            return LinqToDB.Async.AsyncExtensions.AverageAsync(query, selector, cancellationToken);
+        }
+
+        // ---------- Streaming overloads for SxmTable<T> and IQueryable<T> ----------
+
+        /// <summary>
+        /// Returns an <see cref="IAsyncEnumerable{T}"/> that enumerates the table asynchronously.
+        /// <para>Example: <c>await foreach (Person person in ctx.GetTable&lt;Person&gt;().AsAsyncEnumerable()) { }</c></para>
+        /// </summary>
+        public static IAsyncEnumerable<T> AsAsyncEnumerable<T>(this SxmTable<T> table)
+            where T : class
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            return LinqToDB.Async.AsyncExtensions.AsAsyncEnumerable(table.AsInnerQueryable());
+        }
+
+        /// <summary>
+        /// Returns an <see cref="IAsyncEnumerable{T}"/> that enumerates the query asynchronously (forwarding overload for IQueryable).
+        /// <para>Example: <c>await foreach (Person person in ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).AsAsyncEnumerable()) { }</c></para>
+        /// </summary>
+        public static IAsyncEnumerable<T> AsAsyncEnumerable<T>(this IQueryable<T> query)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            return LinqToDB.Async.AsyncExtensions.AsAsyncEnumerable(query);
+        }
+
+        /// <summary>
+        /// Asynchronously enumerates the table and executes the specified action on each element.
+        /// <para>Example: <c>await ctx.GetTable&lt;Person&gt;().ForEachAsync(p =&gt; Console.WriteLine(p.Name));</c></para>
+        /// </summary>
+        public static Task ForEachAsync<T>(this SxmTable<T> table, Action<T> action, CancellationToken cancellationToken = default)
+            where T : class
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            return LinqToDB.Async.AsyncExtensions.ForEachAsync(table.AsInnerQueryable(), action, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously enumerates the query and executes the specified action on each element (forwarding overload for IQueryable).
+        /// <para>Example: <c>await ctx.GetTable&lt;Person&gt;().Where(p =&gt; p.IsActive).ForEachAsync(p =&gt; Console.WriteLine(p.Name));</c></para>
+        /// </summary>
+        public static Task ForEachAsync<T>(this IQueryable<T> query, Action<T> action, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            return LinqToDB.Async.AsyncExtensions.ForEachAsync(query, action, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously returns the number of elements that match the predicate from the provided <see cref="SxmTable{T}"/> as a 64-bit integer.
+        /// <para>Example: <c>long activeCount = await ctx.GetTable&lt;Person&gt;().LongCountAsync(p =&gt; p.IsActive);</c></para>
+        /// </summary>
+        public static Task<long> LongCountAsync<T>(this SxmTable<T> table, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
+            where T : class
+        {
+            if (table == null) throw new ArgumentNullException(nameof(table));
+            if (predicate == null) throw new ArgumentNullException(nameof(predicate));
+            return LinqToDB.Async.AsyncExtensions.LongCountAsync(table.AsInnerQueryable(), predicate, cancellationToken);
+        }
+
+        /// <summary>
+        /// Asynchronously returns the number of elements satisfying the predicate as a 64-bit integer (forwarding overload for IQueryable).
+        /// <para>Example: <c>long activeCount = await ctx.GetTable&lt;Person&gt;().LongCountAsync(p =&gt; p.IsActive);</c></para>
+        /// </summary>
+        public static Task<long> LongCountAsync<T>(this IQueryable<T> query, Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)
+        {
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            if (predicate == null) throw new ArgumentNullException(nameof(predicate));
+            return LinqToDB.Async.AsyncExtensions.LongCountAsync(query, predicate, cancellationToken);
         }
     }
 }

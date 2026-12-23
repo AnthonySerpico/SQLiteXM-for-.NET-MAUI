@@ -1,4 +1,4 @@
-name: 990+ Tests (.NET 8 & 10)
+name: 1000+ Tests (.NET 8 & 10)
 
 on:
   push:

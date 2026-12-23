@@ -330,6 +330,66 @@ public class TransactionFailureCleanupTests : TestBase
     }
 
     [Fact]
+    public async Task LifecycleGate_Closed_DoesNotInterruptEmbeddedSqlInTransactionAlreadyRunning()
+    {
+        await InitializeSqliteXMAsync();
+        string prefix = NewPrefix();
+
+        try
+        {
+            await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+            {
+                await new SimpleEntity { Name = $"{prefix}_Before", Age = 1 }.SaveAsync();
+
+                SxmConnection.BlockNewOperations();
+
+                // Embedded SQL is analysed on a short-lived connection of its own. That analysis belongs to
+                // the running transaction, so the closed gate must not refuse it.
+                List<Dictionary<string, object?>> rows = await ctx.RunStatementAsync(
+                    "SELECT Name FROM SimpleEntity WHERE Name = @Name",
+                    new Dictionary<string, object?> { ["Name"] = $"{prefix}_Before" });
+
+                rows.Should().ContainSingle();
+                ctx.IsFaulted.Should().BeFalse();
+            }
+        }
+        finally
+        {
+            SxmConnection.AllowNewOperations();
+        }
+
+        (await FindAsync(prefix)).Should().ContainSingle("in-flight work commits normally during the grace period");
+    }
+
+    [Fact]
+    public async Task LifecycleGate_Closed_BlocksStandaloneEmbeddedSql_BeforeItIsAnalysed()
+    {
+        await InitializeSqliteXMAsync();
+        string prefix = NewPrefix();
+
+        try
+        {
+            SxmConnection.BlockNewOperations();
+
+            // This text is not valid SQL. If it were analysed first, the failure would be an ArgumentException
+            // ("could not be found or identified"). The gate must refuse the call before a connection is opened.
+            Func<Task> withoutParameters = () => SxmSql.RunStatementAsync("THIS IS NOT VALID SQL", databaseName: TestDatabaseName);
+            Func<Task> withParameterObject = () => SxmSql.RunStatementAsync("THIS IS NOT VALID SQL", new SimpleEntity { Age = 1 }, TestDatabaseName);
+
+            (await withoutParameters.Should().ThrowAsync<SxmException>())
+                .Which.ErrorCode.Should().Be(SxmDefines.SxmErrorCode.ConnectionBlockedBackgrounded);
+            (await withParameterObject.Should().ThrowAsync<SxmException>())
+                .Which.ErrorCode.Should().Be(SxmDefines.SxmErrorCode.ConnectionBlockedBackgrounded);
+        }
+        finally
+        {
+            SxmConnection.AllowNewOperations();
+        }
+
+        await AssertNextTransactionWorksAsync(prefix);
+    }
+
+    [Fact]
     public async Task LifecycleManager_OnSleepAndOnResume_ToggleGate()
     {
         await InitializeSqliteXMAsync();

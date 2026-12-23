@@ -87,6 +87,22 @@ namespace SQLiteXM
             _lifecycleGateClosed = false;
         }
 
+        /// <summary>
+        /// Throws when the lifecycle gate is closed, meaning the application is suspended and new database
+        /// operations are refused.
+        /// </summary>
+        /// <param name="databaseName">Database the caller was about to use; reported in the error message.</param>
+        /// <exception cref="SxmException">
+        /// Thrown with <see cref="SxmDefines.SxmErrorCode.ConnectionBlockedBackgrounded"/> when the gate is closed.
+        /// </exception>
+        internal static void ThrowIfLifecycleGateClosed(string? databaseName)
+        {
+            if (_lifecycleGateClosed)
+            {
+                throw new SxmException(new ErrorMessage(SxmDefines.SxmErrorCode.ConnectionBlockedBackgrounded, databaseName));
+            }
+        }
+
 /// <summary>
 /// Clears the connection string cache for testing purposes.
 /// Must be called when tests change database folder paths between test runs.
@@ -112,10 +128,7 @@ internal static void ResetForTesting()
         internal SxmConnection(string? databaseName, bool shared = false)
         {
             // Check lifecycle gate first
-            if (_lifecycleGateClosed)
-            {
-                throw new SxmException(new ErrorMessage(SxmDefines.SxmErrorCode.ConnectionBlockedBackgrounded, databaseName));
-            }
+            ThrowIfLifecycleGateClosed(databaseName);
 
             try
             {

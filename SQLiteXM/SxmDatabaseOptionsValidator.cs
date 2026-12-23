@@ -204,10 +204,21 @@ namespace SQLiteXM
 
             const int MinRecommended = 1024;     // 1 MB
             const int MaxRecommended = 1048576;  // 1 GB
-            const int TypicalMin = 10240;        // 10 MB
+            const int TypicalMin = 2048;         // 2 MB
             const int TypicalMax = 102400;       // 100 MB
+            const long DefaultWalAutoCheckpointPages = 1000;  // SQLite default
+            const long MaxWalAutoCheckpointPages = 1000000;   // Upper bound enforced by ValidateWalAutoCheckpoint
+            const long PageSizeKb = 4;                        // SQLite default page size
 
             int value = options.CheckPointWalMaxSize.Value;
+
+            // SQLite's automatic checkpoint reuses the WAL file without shrinking it, so the file normally
+            // settles at about WalAutoCheckpoint pages. A threshold below that size forces a truncate
+            // checkpoint on almost every connection close, before the automatic checkpoint can run.
+            // Skipped when automatic checkpointing is disabled (0) or WalAutoCheckpoint is itself invalid.
+            long autoCheckpointPages = options.WalAutoCheckpoint ?? DefaultWalAutoCheckpointPages;
+            bool hasNormalWalSize = autoCheckpointPages > 0 && autoCheckpointPages <= MaxWalAutoCheckpointPages;
+            long normalWalSizeKb = hasNormalWalSize ? autoCheckpointPages * PageSizeKb : 0;
 
             if (value <= 0)
             {
@@ -219,11 +230,19 @@ namespace SQLiteXM
             }
             else if (value < MinRecommended)
             {
-                warnings.Add($"CheckPointWalMaxSize is very small ({value} KB = {value / 1024.0:F2} MB). This may cause frequent checkpoints. Minimum recommended: 1,024 KB (1 MB). Typical range: 10,240-102,400 KB (10-100 MB).");
+                warnings.Add($"CheckPointWalMaxSize is very small ({value} KB = {value / 1024.0:F2} MB). This may cause frequent checkpoints. Minimum recommended: 1,024 KB (1 MB). Typical range: 2,048-102,400 KB (2-100 MB).");
+            }
+            else if (hasNormalWalSize && value < normalWalSizeKb)
+            {
+                string pagesDescription = options.WalAutoCheckpoint.HasValue
+                    ? $"WalAutoCheckpoint = {autoCheckpointPages} pages"
+                    : $"SQLite's default WalAutoCheckpoint of {autoCheckpointPages} pages";
+
+                warnings.Add($"CheckPointWalMaxSize ({value} KB = {value / 1024.0:F1} MB) is smaller than the WAL file's normal size of about {normalWalSizeKb} KB ({pagesDescription} x 4 KB per page). SQLiteXM will force a truncate checkpoint on almost every connection close, before SQLite's automatic checkpoint can run. Set CheckPointWalMaxSize to 2-4 times the normal WAL size, or lower WalAutoCheckpoint.");
             }
             else if (value < TypicalMin || value > TypicalMax)
             {
-                warnings.Add($"CheckPointWalMaxSize ({value} KB = {value / 1024.0:F1} MB) is outside typical range of 10,240-102,400 KB (10-100 MB). Verify this is intentional.");
+                warnings.Add($"CheckPointWalMaxSize ({value} KB = {value / 1024.0:F1} MB) is outside typical range of 2,048-102,400 KB (2-100 MB). Verify this is intentional.");
             }
         }
 

@@ -173,6 +173,7 @@ public class Person : SxmEntity
 	}
 
 	// Computed property - notified when FirstName or LastName changes
+	[NotColumn]
 	public string FullName => $"{FirstName} {LastName}".Trim();
 }
 ```

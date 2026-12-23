@@ -76,6 +76,7 @@ Both are safe to call when there is nothing to commit or roll back. They simply 
 | A SQLiteXM operation is cancelled with a `CancellationToken` | Yes | **Rollback** |
 | Any of the failures above, **and your code catches the exception** | Yes | **Rollback** |
 | Your own code throws an exception | **No** | **Commit**, unless you call `RollbackTransactionAsync()` |
+| SQLiteXM rejects an argument before running any SQL (for example, LoadWith() given a column that is not a navigation property, or SumAsync() given a null selector) | **No** | **Commit**, unless you call `RollbackTransactionAsync()` |
 | You call `RollbackTransactionAsync()` | Failure cleared | Only work done *after* the rollback is committed |
 
 ---
@@ -87,7 +88,10 @@ Any SQLiteXM operation that fails inside a transaction marks the transaction for
 - **Writes:** `SaveAsync()`, `DeleteAsync()`, LINQ inserts, updates and deletes, and `BulkInsertAsync()`.
 - **SQL statements:** `RunStatementAsync(...)`, for both embedded SQL and named statements.
 - **LINQ queries:** for example `ToList()`, `ToListAsync()`, `CountAsync()` or `FirstOrDefaultAsync()`.
-- **Cancellation:** any of the above stopped by a `CancellationToken`. See [Cancellation](#cancellation).
+- **Cancellation:** a LINQ query, a LINQ update or delete, or `BulkInsertAsync()` stopped by a `CancellationToken`. `SaveAsync()`, `DeleteAsync()` and `RunStatementAsync(...)` do not accept a token. See [Cancellation](#cancellation).
+
+**Exception: argument errors.** An error found while SQLiteXM checks your arguments before any SQL runs—such as passing a null selector to a LINQ method like SumAsync(), or an invalid expression to LoadWith()—does not mark the transaction as faulted. Because nothing was sent to the database, treat these like exceptions from your own code: the transaction still commits on dispose unless you call RollbackTransactionAsync(). (Note: BulkInsertAsync() is an exception to this rule—validation failures on the entity list do mark the transaction as faulted so it rolls back on dispose.)
+
 
 ### Why a failed *read* rolls back the transaction
 
@@ -192,11 +196,15 @@ While a transaction is faulted:
 | You try to… | What happens |
 |---|---|
 | Write (`SaveAsync`, insert, update, delete, bulk insert) | The write is **skipped**. No exception is thrown. LINQ writes return `0`; `SaveAsync()` and `DeleteAsync()` simply do nothing. |
+| Run `RunStatementAsync(...)`, including a `SELECT` | The statement is **skipped**. No exception is thrown, and an empty list is returned. |
+| Run a LINQ query (`ToListAsync()`, `CountAsync()`, …) | The query **runs** and returns its rows. |
 | Call `CommitTransactionAsync()` | Throws `InvalidOperationException`. A faulted transaction cannot be committed. |
 | Call `RollbackTransactionAsync()` | Discards the work, resets `IsFaulted` to `false`, and the transaction can continue to be used again. |
 | Let the block end | Rolls back automatically. |
 
 Writes inside a faulted transaction are skipped because they are going to be rolled back anyway.
+
+Because a skipped `RunStatementAsync(...)` returns an empty list, an empty result inside a faulted transaction does not mean "no rows". Check `IsFaulted` if you need to tell the two apart.
 
 ### Committing explicitly after a failure
 

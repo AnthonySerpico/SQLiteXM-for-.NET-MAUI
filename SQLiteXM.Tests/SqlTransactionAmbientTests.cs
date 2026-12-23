@@ -133,6 +133,32 @@ public class SqlTransactionAmbientTests : TestBase
     }
 
     [Fact]
+    public async Task Create_InOtherFlow_AfterThisFlowsTransactionEnded_DoesNotBecomeAmbientHere()
+    {
+        // An ended transaction leaves this flow holding an emptied stack.
+        SxmSqlTransaction first = SxmSqlTransaction.Create(TestDatabaseName);
+        await first.DisposeAsync();
+        SxmAmbientTransaction.Current.Should().BeNull();
+
+        // A task started afterwards inherits that emptied stack. Its transaction must get a stack of
+        // its own, so that it does not become the ambient transaction of this flow or of sibling tasks.
+        SxmSqlTransaction foreign = await CreateInOtherContextAsync();
+        try
+        {
+            SxmAmbientTransaction.Current.Should().BeNull("a transaction created in another flow must not become ambient here");
+
+            SxmSqlTransaction? seenBySibling = await Task.Run(() => SxmAmbientTransaction.Current);
+            seenBySibling.Should().BeNull("a sibling task must not see another task's transaction as ambient");
+        }
+        finally
+        {
+            await Task.Run(async () => await foreign.DisposeAsync());
+        }
+
+        SxmAmbientTransaction.Current.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Dispose_OfNonTopTransaction_DoesNotDisturbCurrentAmbient()
     {
         SxmSqlTransaction foreign = await CreateInOtherContextAsync();

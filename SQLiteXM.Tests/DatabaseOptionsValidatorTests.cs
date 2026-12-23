@@ -340,11 +340,15 @@ public class DatabaseOptionsValidatorTests : IDisposable
     }
 
     [Theory]
-    [InlineData(2048)]    // >= 1 MB but below the typical 10 MB floor
-    [InlineData(102401)]  // just above the typical 100 MB ceiling
-    public void Validate_CheckPointWalMaxSizeOutsideTypicalRange_ShouldBeValidWithWarning(int size)
+    [InlineData(1500, 250L)]    // >= 1 MB and above the normal WAL size (about 1,000 KB), but below the typical 2 MB floor
+    [InlineData(102401, null)]  // just above the typical 100 MB ceiling
+    public void Validate_CheckPointWalMaxSizeOutsideTypicalRange_ShouldBeValidWithWarning(int size, long? walAutoCheckpointPages)
     {
-        var result = SxmDatabaseOptionsValidator.Validate(new SxmDatabaseOptions { CheckPointWalMaxSize = size });
+        SxmDatabaseOptionsValidator.ValidationResult result = SxmDatabaseOptionsValidator.Validate(new SxmDatabaseOptions
+        {
+            WalAutoCheckpoint = walAutoCheckpointPages,
+            CheckPointWalMaxSize = size
+        });
 
         result.IsValid.Should().BeTrue();
         result.Warnings.Should().ContainSingle()
@@ -352,12 +356,35 @@ public class DatabaseOptionsValidatorTests : IDisposable
     }
 
     [Theory]
-    [InlineData(10240)]
-    [InlineData(51200)]
-    [InlineData(102400)]
-    public void Validate_CheckPointWalMaxSizeWithinTypicalRange_ShouldBeValidWithNoWarnings(int size)
+    [InlineData(2048, null)]   // SQLite's default of 1,000 pages: normal WAL size is about 4,000 KB
+    [InlineData(4096, 5000L)]  // 5,000 pages: normal WAL size is about 20,000 KB
+    public void Validate_CheckPointWalMaxSizeBelowNormalWalSize_ShouldBeValidWithWarning(int size, long? walAutoCheckpointPages)
     {
-        var result = SxmDatabaseOptionsValidator.Validate(new SxmDatabaseOptions { CheckPointWalMaxSize = size });
+        SxmDatabaseOptionsValidator.ValidationResult result = SxmDatabaseOptionsValidator.Validate(new SxmDatabaseOptions
+        {
+            WalAutoCheckpoint = walAutoCheckpointPages,
+            CheckPointWalMaxSize = size
+        });
+
+        result.IsValid.Should().BeTrue();
+        result.Warnings.Should().ContainSingle()
+            .Which.Should().Contain("smaller than the WAL file's normal size");
+    }
+
+    [Theory]
+    [InlineData(4096, null)]    // just above the default normal WAL size (about 4,000 KB)
+    [InlineData(10240, null)]
+    [InlineData(51200, null)]
+    [InlineData(102400, null)]
+    [InlineData(2048, 250L)]    // mobile pairing: about twice the normal WAL size (about 1,000 KB)
+    [InlineData(2048, 0L)]      // automatic checkpointing disabled: no normal WAL size to compare against
+    public void Validate_CheckPointWalMaxSizeWithinTypicalRange_ShouldBeValidWithNoWarnings(int size, long? walAutoCheckpointPages)
+    {
+        SxmDatabaseOptionsValidator.ValidationResult result = SxmDatabaseOptionsValidator.Validate(new SxmDatabaseOptions
+        {
+            WalAutoCheckpoint = walAutoCheckpointPages,
+            CheckPointWalMaxSize = size
+        });
 
         result.IsValid.Should().BeTrue();
         result.Warnings.Should().BeEmpty();

@@ -231,6 +231,9 @@ namespace SQLiteXM
                 statementDetails.SqlStatementType = SxmHelpers.GetDatabaseStatementTypeFromName(sqlOrStatementName);
                 if (statementDetails.SqlStatementType == SqlStatementType.Unknown)
                 {
+                    // A standalone call is a new operation: refuse it while the app is suspended,
+                    // before a connection is opened to analyse the embedded SQL.
+                    SxmConnection.ThrowIfLifecycleGateClosed(databaseName);
                     statementDetails = SxmHelpers.GetDatabaseStatementTypeFromSql(sqlOrStatementName, databaseName);
                 }
 
@@ -313,6 +316,9 @@ namespace SQLiteXM
             statementDetails.SqlStatementType = SxmHelpers.GetDatabaseStatementTypeFromName(sqlOrStatementName);
             if (statementDetails.SqlStatementType == SqlStatementType.Unknown)
             {
+                // A standalone call is a new operation: refuse it while the app is suspended,
+                // before a connection is opened to analyse the embedded SQL.
+                SxmConnection.ThrowIfLifecycleGateClosed(databaseName);
                 statementDetails = SxmHelpers.GetDatabaseStatementTypeFromSql(sqlOrStatementName, databaseName);
             }
 
@@ -352,6 +358,9 @@ namespace SQLiteXM
             statementDetails.SqlStatementType = SxmHelpers.GetDatabaseStatementTypeFromName(sqlOrStatementName);
             if (statementDetails.SqlStatementType == SqlStatementType.Unknown)
             {
+                // A standalone call is a new operation: refuse it while the app is suspended,
+                // before a connection is opened to analyse the embedded SQL.
+                SxmConnection.ThrowIfLifecycleGateClosed(databaseName);
                 statementDetails = SxmHelpers.GetDatabaseStatementTypeFromSql(sqlOrStatementName, databaseName);
             }
 

@@ -674,6 +674,72 @@ public class MultiDatabaseTests : IDisposable
     }
 
     /// <summary>
+    /// Initializes SQLiteXM with databaseA as the default database and databaseB as a second database,
+    /// and registers one entity in each. DatabaseBEntity's table exists only in databaseB.
+    /// </summary>
+    private async Task InitializeTwoDatabasesAsync()
+    {
+        CreateMultiDatabaseSqlStatementsFile(new[]
+        {
+            ("databaseA", true),
+            ("databaseB", false)
+        });
+
+        string testFolder = Path.Combine(MultiDbTestFolder, _testId);
+        Directory.CreateDirectory(testFolder);
+        SxmDatabaseOptions options = new SxmDatabaseOptions
+        {
+            DatabaseFolderOverride = testFolder
+        };
+
+        await SxmDatabase.ResetForTestingAsync();
+        using FileStream stream = File.OpenRead(_testStatementsPath);
+        await SxmDatabase.InitializeAsync(stream, options);
+        await SxmDatabase.RegisterEntitiesAsync(
+            typeof(DatabaseAEntity),
+            typeof(DatabaseBEntity)
+        );
+    }
+
+    [Fact]
+    public async Task EmbeddedSql_AgainstNonDefaultDatabase_IsAnalysedAgainstThatDatabase()
+    {
+        // Arrange - the table named in the SQL exists only in the non-default database.
+        await InitializeTwoDatabasesAsync();
+        await new DatabaseBEntity { Title = "B1", Content = "Only in B", CreatedDate = DateTime.Now }.SaveAsync();
+
+        // Act - standalone embedded SQL that names the non-default database
+        List<Dictionary<string, object?>> standaloneRows = await SxmSql.RunStatementAsync(
+            "SELECT Title FROM DatabaseBEntity WHERE Title = @Title",
+            new Dictionary<string, object?> { ["Title"] = "B1" },
+            "databaseB");
+
+        // Act - embedded SQL inside a transaction on the non-default database
+        List<Dictionary<string, object?>> transactionRows;
+        await using (SxmTransaction ctx = new SxmTransaction("databaseB"))
+        {
+            transactionRows = await ctx.RunStatementAsync("SELECT Title FROM DatabaseBEntity");
+        }
+
+        // Assert
+        Assert.Single(standaloneRows);
+        Assert.Equal("B1", standaloneRows[0]["Title"]);
+        Assert.Single(transactionRows);
+        Assert.Equal("B1", transactionRows[0]["Title"]);
+    }
+
+    [Fact]
+    public async Task EmbeddedSql_AgainstUnknownDatabase_ThrowsConnectionFailure()
+    {
+        await InitializeTwoDatabasesAsync();
+
+        SxmException exception = await Assert.ThrowsAsync<SxmException>(
+            () => SxmSql.RunStatementAsync("SELECT 1", databaseName: "no_such_database"));
+
+        Assert.Equal(SxmDefines.SxmErrorCode.ConnectionFailure, exception.ErrorCode);
+    }
+
+    /// <summary>
     /// Test entity for multi-database tests.
     /// </summary>
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)]

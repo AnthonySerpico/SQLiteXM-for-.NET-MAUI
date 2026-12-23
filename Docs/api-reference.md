@@ -84,7 +84,7 @@ Entry point for configuring and initializing SQLiteXM. Most applications call
 | `static Task EnsureReadyAsync()` | Returns a task that completes when the work started by `StartInitialization` has finished, or faults with the exception that caused initialization to fail. Never blocks the calling thread; safe to await from UI code. |
 | `static Task InitializeAsync(Stream stream, SxmDatabaseOptions? databaseOptions = null)` | Lower-level alternative to `StartInitialization`. Reads `SqlStatements.json`, applies options, and prepares the database(s). Must be followed by `RegisterEntitiesAsync`. |
 | `static Task RegisterEntitiesAsync(params Type[] entityTypes)` | Registers entity types and creates or evolves their tables, indexes, triggers, and constraints. |
-| `static Task RegisterEntityAsync<TEntity>()` where `TEntity : SxmEntity` | Generic, single-type form of `RegisterEntitiesAsync`. |
+| `static Task RegisterEntityAsync<TEntity>()` where `TEntity : SxmEntity` | **Obsolete (SXM0001).** Use `RegisterEntitiesAsync(params Type[] entityTypes)` instead. Will be removed in a future major release. |
 
 > ✏️ **Note:** `StartInitialization` and `RegisterEntitiesAsync` are annotated with
 > `[RequiresUnreferencedCode]`. Entity preservation under trimming and Native AOT is guaranteed
@@ -169,7 +169,7 @@ self-persistence methods, and change notification for MAUI data binding.
 |---|---|
 | `virtual long id { get; }` | Primary key, mapped to SQLite's `INTEGER PRIMARY KEY` column named `id`. `0` means the entity has not yet been saved. Assigned by the database on insert; the setter is internal. |
 | `virtual Guid? synchId { get; }` | Optional synchronization identifier stored as a BLOB. Managed by SQLiteXM; read-only to application code. |
-| `Task SaveAsync()` | Inserts the row if `id == 0`, otherwise performs an in-place `UPDATE`. Runs standalone as its own transaction, or enlists in an active `SxmTransaction`. |
+| `Task SaveAsync()` | Inserts if the row is not in the database (`id == 0` or row was deleted), otherwise performs an in-place `UPDATE`. Runs standalone as its own transaction, or enlists in an active `SxmTransaction`. |
 | `Task DeleteAsync()` | Deletes the row identified by `id`. No-op if the row does not exist. Enlists in an active `SxmTransaction` if one is open. |
 | `event PropertyChangedEventHandler? PropertyChanged` | Raised when a mapped property changes. Enables direct binding of entities in MAUI UI. |
 
@@ -194,7 +194,6 @@ used options come from the base class.
 | Constructor / Property | Description |
 |---|---|
 | `TableAttribute()` | Maps to a table with the same name as the class. |
-| `TableAttribute(string tableName)` | Maps to the named table. |
 | `Database` (inherited) | Name of the database (from `SqlStatements.json`) this table belongs to. Omit to use the default database. |
 | `IsColumnAttributeRequired` (inherited) | When `false`, every public property is mapped as a column without needing `[Column]`. When `true` (the LINQ to DB default), only `[Column]`-decorated properties are mapped. |
 
@@ -408,7 +407,11 @@ Async execution methods for `SxmTable<T>` and `IQueryable<T>`. Every method belo
 overloads — one on `SxmTable<T>` and one on `IQueryable<T>` — so it works whether you call it on
 the table directly or after `Where`, `OrderBy`, `Select`, etc. All accept an optional
 `CancellationToken cancellationToken = default` as the last parameter (omitted from the tables for
-brevity).
+brevity). The exception is `Set(...)`.
+
+`T` is usually an entity class, but after a `Select` it is whatever the query projects. That includes
+value types such as `decimal`, `long` and `DateTime`: for example,
+`await orders.Select(o => o.Amount).ToListAsync()` returns a `List<decimal>`.
 
 📖 Guide: [LINQ Queries](./linq-queries.md)
 
@@ -435,6 +438,10 @@ brevity).
 | `AnyAsync<T>(Expression<Func<T, bool>> predicate)` | `Task<bool>` | `true` if any row matches. |
 | `AllAsync<T>(Expression<Func<T, bool>> predicate)` | `Task<bool>` | `true` if every row matches. |
 | `ContainsAsync<T>(T item)` | `Task<bool>` | `true` if the query contains the given entity. |
+
+> ✏️ When the query projects a value type, the `OrDefault` methods return that type's default value
+> when no row is found (for example `0` for `long`), not `null`. To get `null` instead, project to the
+> nullable form: `.Select(o => (long?)o.CustomerId)`.
 
 #### Aggregates
 
@@ -518,8 +525,7 @@ public class SxmSql
 ```
 
 Static methods for standalone operations — each call is its own transaction that commits on
-success and rolls back on failure. If called while an `SxmTransaction` is active on the current
-async flow, the operation enlists in that transaction instead.
+success and rolls back on failure. These always run on their own connection and commit on their own, even inside an SxmTransaction block. Use ctx.RunStatementAsync(...) to run SQL inside the transaction.
 
 📖 Guides: [Working with Data](./working-with-data.md), [SQL Statement File](./sql-statement-file.md)
 
@@ -650,7 +656,7 @@ Declared as `SxmDefines.SxmErrorCode`. Reported through `SxmException.ErrorCode`
 | `QueryFailure` | A query failed to execute. |
 | `SchemaFailure` | Creating or evolving the schema failed. |
 | `DataConversionFailure` | A value could not be converted between CLR and SQLite types. |
-| `MappingFailure` | Result columns could not be mapped to the target type. |
+| `MappingFailure` | An entity, column, or association could not be mapped |
 | `TransactionFailure` | Creating or completing a transaction failed. |
 
 ### DataType

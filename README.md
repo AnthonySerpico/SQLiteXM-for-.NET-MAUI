@@ -31,7 +31,7 @@ The result is SQLiteXM.
 | Entities are MAUI binding-ready with INotifyPropertyChanged support | ✅ |
 | Async-first design — supports non-blocking UI patterns | ✅ |
 | Minimal configuration — no migration files, no DbContext setup | ✅ |
-| Automated Test Coverage | 990+ tests |
+| Automated Test Coverage | 1000+ tests |
 
 ---
 
@@ -275,7 +275,7 @@ parameters rather than concatenating them into the SQL text
 
 ## 🧪 Testing
 
-over **990 tests**, run against both **.NET 8** and **.NET 10** (1,990+ test executions)
+Over **1000+ tests**, run against both **.NET 8** and **.NET 10** (2000+ test executions)
 
 ### Performance Benchmarks (from test suite)
 
@@ -300,13 +300,13 @@ Benchmark results are environment-dependent and are provided as indicative resul
 | Test  | Count | Focus |
 |------------|------:|------------|
 | `AdvancedLinqTests` | 12 | GroupBy, joins, set operations, deferred execution, projections |
-| `BulkInsertTests` | 70 | Three bulk-insert entry points (`SxmSql`, `SxmTransaction`, LINQ extension) across shared behavior theories plus per-API transaction semantics |
+| `BulkInsertTests` | 73 | Three bulk-insert entry points (`SxmSql`, `SxmTransaction`, LINQ extension) across shared behavior theories plus per-API transaction semantics, including `[RequiredNotNull]` on `Guid` and date/time columns |
 | `BulkLinqOperationsTests` | 12 | LINQ bulk update/delete, predicates, transaction scoping, chaining |
 | `ColumnRenameTests` | 10 | `[Rename]` processing, multi-step rename chains, data preservation |
-| `ConcurrencyTests` | 11 |  Concurrent entity and data access scenarios |
+| `ConcurrencyTests` | 13 |  Concurrent entity and data access scenarios, including parallel transactions started after an earlier transaction in the same method has ended |
 | `ConcurrencyMultiDatabaseTests` | 2 |  Concurrent access across multiple databases |
 | `ConnectionManagerWorkerTests` | 7 | `RunWorkersAsync` concurrent connection workers: shared-connection locking, lock hand-off, and wait timeouts |
-| `DatabaseOptionsValidatorTests` | 78 | `SxmDatabaseOptions` validation rules: numeric ranges, undefined enum values, folder-override paths, configuration-combination warnings, and the `ValidationResult` contract. Pure in-memory - no database required. Resets the shared `EnableConnectionPooling` / `EnableLogging` / `DefaultTimeout` statics around each test |
+| `DatabaseOptionsValidatorTests` | 83 | `SxmDatabaseOptions` validation rules: numeric ranges, undefined enum values, folder-override paths, configuration-combination warnings (including `CheckPointWalMaxSize` compared with the WAL file's normal size), and the `ValidationResult` contract. Pure in-memory - no database required. Resets the shared `EnableConnectionPooling` / `EnableLogging` / `DefaultTimeout` statics around each test |
 | `DatabaseOptionsEffectTests` | 22 | Proves the configured options actually reach SQLite: `journal_mode`, `synchronous`, `foreign_keys`, `temp_store`, `cache_size` (negative-KB encoding), `busy_timeout` and `wal_autocheckpoint` PRAGMA round-trips, plus `OnConnectionOpened` / `OnConnectionClosed` interceptor invocation and ordering. Most PRAGMAs are per-connection, so they are read from inside an interceptor on the very connection SQLiteXM configured; WAL is additionally verified from an independent connection because it is persisted in the database file. Re-initializes SQLiteXM per test and restores the standard test configuration afterwards |
 | `DecimalComparisonTests` | 14 | Decimal value comparison behavior in queries |
 | `DropTableTests` | 24 | `SxmSql.DropTableAsync`: non-existent and repeated drops, refusal when dependent tables exist (naming the blocking table), child-first drops, and null/whitespace identifier validation |
@@ -321,20 +321,20 @@ Benchmark results are environment-dependent and are provided as indicative resul
 | `LargeSchemaInitializationBenchmarkTests` | 1 | Wall-clock measurement of first-run and migration-run initialization over a 75 x 50 schema (no pass/fail threshold) |
 | `LinqAggregateAndPredicateTests` | 16 | LINQ aggregates (`CountAsync`, `SumAsync`, `MinAsync`, `MaxAsync` and similar) and translation of filter conditions to SQL |
 | `LinqContextTests` | 7 | Where, OrderBy, Select, FirstOrDefault, Count |
-| `LinqQueryDocumentationTests` | 49 | Every LINQ example in the documentation, executed against seeded customer and order data |
+| `LinqQueryDocumentationTests` | 58 | Every LINQ example in the documentation, executed against seeded customer and order data, including queries that select a value type such as `decimal`, `long` or `DateTime` |
 | `LinqReadFailureTests` | 9 | A failed LINQ read rolls back the transaction: earlier writes discarded, later writes skipped, commit refused, rollback resets, and nested transactions share the failure |
 | `LinqTransactionTests` | 6 | LINQ visibility across commit/rollback, deferred operations, isolation |
 | `LoadWithTests` | 35 | Eager loading via `LoadWith` navigation paths |
 | `MixedUnitOfWorkTests` | 5 | Entity writes, LINQ inserts, and raw SQL sharing one transaction: commit on dispose, rollback, joining an ambient transaction, and skipping writes after a fault |
 | `MultiDatabaseLinqTests` | 18 | Per-database query contexts, aggregates, joins, projections |
 | `MultiDatabasePerformanceTests` | 12 | Bulk, scale, and concurrency benchmarks; update-path correctness, transaction-batching speedup ratio, and throughput reporting |
-| `MultiDatabaseTests` | 11 | Multiple databases in `statements.json`, entity routing, per-database transactions |
+| `MultiDatabaseTests` | 13 | Multiple databases in `statements.json`, entity routing, per-database transactions, and embedded SQL run against a non-default or unknown database |
 | `NamedStatementTests` | 41 | Statements resolved from `statements.json`: named vs. positional parameters, select/insert/update/delete, triggers, and unknown or invalid statement names |
 | `NullHandlingTests` | 28 | Null properties stored as SQL `NULL` across insert, update, bulk insert, and read-back; null vs. empty string, empty blob, and default value |
 | `RunStatementTests` | 18 | The `RunStatementAsync` overload matrix |
 | `SchemaEvolutionTests` | 29 |
 | `SharedConnectionTests` | 7 | Shared connection locking, timeouts, multi-caller safety |
-| `SqlTransactionAmbientTests` | 11 | Ambient transaction stack: push, pop and removal of a transaction that is not the most recent one, including across async flows |
+| `SqlTransactionAmbientTests` | 12 | Ambient transaction stack: push, pop and removal of a transaction that is not the most recent one, including across async flows, and isolation of a transaction created in another async flow |
 | `SupportedDataTypesStorageTests` | 50 | Storage of every supported data type and its round-trip behavior |
 | `SxmConnectionTests` | 21 | Connection creation, opening, closing and destruction, connection strings, and use after disposal |
 | `SxmDatabaseHelperTests` | 10 | Internal database helpers: reading and resetting the database version number, table existence, the column-name cache, and reading triggers |
@@ -342,9 +342,9 @@ Benchmark results are environment-dependent and are provided as indicative resul
 | `SxmExceptionContractTests` | 9 | `SxmException` contract: `ErrorCode` and `Data["sxmErrorCode"]`, `Context`, exception filters, and wrapped vs. direct throws |
 | `SxmHelpersTests` | 99 | Internal helper and value conversion methods |
 | `SxmLoggingAndSerializationTests` | 20 | Logging and JSON serialization helpers |
-| `SxmTransactionBehaviorTests` | 30 | Every behavior in the Advanced Transaction Processing guide: commit or rollback on dispose, `IsFaulted`, your own exceptions vs. SQLiteXM failures, set-up failures, cancelled reads and writes, skipped writes, staged commits, nested and different-database transactions, uncommitted-work visibility, and use after disposal |
+| `SxmTransactionBehaviorTests` | 34 | Every behavior in the Advanced Transaction Processing guide: commit or rollback on dispose, `IsFaulted`, your own exceptions vs. SQLiteXM failures, set-up failures, cancelled reads and writes, typed `RunStatementAsync` row-conversion failures, skipped writes, staged commits, nested and different-database transactions, uncommitted-work visibility, and use after disposal |
 | `SxmUTransactionTests` | 24 | Internal unit-of-work transaction: creation, commit, rollback, disposal, inserts, updates, deletes and their error paths |
-| `TransactionFailureCleanupTests` | 16 | Failed and cancelled operations mark the transaction as failed; cleanup releases connections and leaves no partial work |
+| `TransactionFailureCleanupTests` | 18 | Failed and cancelled operations mark the transaction as failed; cleanup releases connections and leaves no partial work; embedded SQL is refused while the app is suspended |
 | `TransactionPatternTests` | 14 | The five transaction patterns from `Docs/application-lifecycle.md`: mixed operations, fault behavior, fault recovery, multiple commits, all-operation-type conformance |
 | `TransactionTests` | 7 | Commit/rollback, atomicity, ambient transactions, nested-create rejection |
 | `UpdateSetTests` | 10 | `SxmUpdateSet<T>` edge cases behind `Set().UpdateAsync()`: same column set twice, null assignment, multiple distinct columns, no-match predicates, expression-valued setters, mixed value/expression chains, and builder immutability. Several are characterization tests that record current behavior rather than a pre-specified contract |

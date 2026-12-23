@@ -48,6 +48,20 @@ namespace SQLiteXM
         }
 
         /// <summary>
+        /// Returns the storage type (for example "INTEGER") from a registered column definition.
+        /// </summary>
+        /// <remarks>
+        /// The registered column map holds the storage type followed by any <c>[RequiredNotNull]</c> clause,
+        /// for example "INTEGER not null default 0". Value conversion compares against the storage type alone,
+        /// so the clause must be removed first.
+        /// </remarks>
+        private static string StorageTypeOf(string columnDefinition)
+        {
+            int separator = columnDefinition.IndexOf(' ');
+            return separator < 0 ? columnDefinition : columnDefinition.Substring(0, separator);
+        }
+
+        /// <summary>
         /// Builds and runs batched multi-row INSERT statements for <paramref name="entities"/>, assigning
         /// <c>id</c> (from RETURNING) and <c>synchId</c> (pre-generated) to every entity.
         /// </summary>
@@ -78,7 +92,7 @@ namespace SQLiteXM
 
             var columnMap = new Dictionary<string, string>(columns.Length, StringComparer.OrdinalIgnoreCase);
             foreach (var kvp in columns)
-                columnMap[kvp.Key] = kvp.Value;
+                columnMap[kvp.Key] = StorageTypeOf(kvp.Value);
 
             foreach (var entity in entities)
                 if (entity.synchId == null)

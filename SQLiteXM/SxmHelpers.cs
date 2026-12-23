@@ -418,7 +418,7 @@ namespace SQLiteXM
         {
             // Not a SQL statement in the SQL statements file? Perhaps this is a Direct SQL statement embedded in the code.
             string targetTableName = string.Empty;
-            SqlStatementDetails sqlStatementDetails = SxmQueryProcessor.AnalyzeUserQuery(sqlOrStatementName!);
+            SqlStatementDetails sqlStatementDetails = SxmQueryProcessor.AnalyzeUserQuery(sqlOrStatementName!, databaseName);
 
             if (sqlStatementDetails.SqlStatementType == SqlStatementType.Unknown)
                 throw new ArgumentException(string.Format("The sql statement '{0}' could not be found or identified.", sqlOrStatementName!.Length > 30 ? (sqlOrStatementName.Substring(0, 29) + "...") : sqlOrStatementName));

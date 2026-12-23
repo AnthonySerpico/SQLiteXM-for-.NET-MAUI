@@ -438,6 +438,104 @@ public class ConcurrencyTests : TestBase
     }
 
     [Fact]
+    public async Task SeparateTransactions_AfterEarlierTransactionInCallingMethod_HoldIndependentConnections()
+    {
+        // Arrange - The calling method uses and disposes a transaction before starting any parallel work
+        await InitializeSqliteXMAsync();
+        string prefix = NewPrefix();
+        await using (SxmTransaction earlier = new SxmTransaction())
+        {
+            SimpleEntity entity = new SimpleEntity { Name = $"{prefix}earlier", Age = 0 };
+            await entity.SaveAsync();
+        }
+
+        // Act - The first task holds its transaction open and later rolls back. The second task opens its
+        // own transaction on another thread, saves a row and commits on dispose. SQLite may queue the second
+        // writer behind the first under the busy timeout; that is valid and is not asserted either way.
+        TaskCompletionSource firstOpened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Task<SxmConnection> first = Task.Run(async () =>
+        {
+            await using SxmTransaction ctx = new SxmTransaction();
+            SxmConnection connection = ctx.SxmConnectionForTesting;
+            SimpleEntity entity = new SimpleEntity { Name = $"{prefix}first", Age = 1 };
+            await entity.SaveAsync();
+            firstOpened.SetResult();
+            await releaseFirst.Task;
+            await ctx.RollbackTransactionAsync();
+            return connection;
+        });
+
+        await firstOpened.Task;
+
+        Task<SxmConnection> second = Task.Run(async () =>
+        {
+            await using SxmTransaction ctx = new SxmTransaction();
+            SxmConnection connection = ctx.SxmConnectionForTesting;
+            SimpleEntity entity = new SimpleEntity { Name = $"{prefix}second", Age = 2 };
+            await entity.SaveAsync();
+            return connection;
+        });
+
+        await Task.WhenAny(second, Task.Delay(TimeSpan.FromMilliseconds(500)));
+        releaseFirst.SetResult();
+
+        SxmConnection firstConnection = await first;
+        SxmConnection secondConnection = await second;
+
+        // Assert - Each transaction had its own connection, so the first one's rollback did not
+        // discard the row the second one committed
+        secondConnection.Should().NotBeSameAs(firstConnection);
+
+        List<SimpleEntity> persisted;
+        await using (SxmTransaction verify = new SxmTransaction())
+        {
+            persisted = verify.GetTable<SimpleEntity>().Where(e => e.Name!.StartsWith(prefix)).ToList();
+        }
+        persisted.Select(e => e.Name).Should().BeEquivalentTo($"{prefix}earlier", $"{prefix}second");
+    }
+
+    [Fact]
+    public async Task SeparateTransactions_AfterEarlierTransactionInCallingMethod_ConcurrentQueries_ReturnCorrectRows()
+    {
+        // Arrange - The calling method uses and disposes a transaction before starting any parallel work
+        await InitializeSqliteXMAsync();
+        string prefix = NewPrefix();
+        await SeedAsync(prefix, 10);
+        await using (SxmTransaction earlier = new SxmTransaction())
+        {
+            earlier.GetTable<SimpleEntity>().Where(e => e.Name!.StartsWith(prefix)).ToList().Should().HaveCount(10);
+        }
+
+        // Act - Several rounds of the documented pattern: each task creates its own transaction and queries
+        const int rounds = 10;
+        const int readerCount = 4;
+        for (int round = 0; round < rounds; round++)
+        {
+            using Barrier ready = new Barrier(readerCount);
+            List<Task<(int Count, SxmConnection Connection)>> tasks = new List<Task<(int Count, SxmConnection Connection)>>();
+            for (int i = 0; i < readerCount; i++)
+            {
+                tasks.Add(Task.Run(async () =>
+                {
+                    if (!ready.SignalAndWait(TimeSpan.FromSeconds(10)))
+                        throw new TimeoutException("Readers did not all reach the start barrier.");
+                    await using SxmTransaction ctx = new SxmTransaction();
+                    List<SimpleEntity> rows = await ctx.GetTable<SimpleEntity>().Where(e => e.Name!.StartsWith(prefix)).ToListAsync();
+                    return (rows.Count, ctx.SxmConnectionForTesting);
+                }));
+            }
+
+            (int Count, SxmConnection Connection)[] results = await Task.WhenAll(tasks);
+
+            // Assert - Every task got correct rows through a connection of its own
+            results.Should().AllSatisfy(r => r.Count.Should().Be(10));
+            results.Select(r => r.Connection).Should().OnlyHaveUniqueItems();
+        }
+    }
+
+    [Fact]
     public async Task SeparateTransactions_ConcurrentWrites_SameDatabase_PersistAllRows()
     {
         // Arrange

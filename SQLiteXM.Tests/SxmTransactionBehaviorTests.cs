@@ -99,6 +99,73 @@ public class SxmTransactionBehaviorTests : TestBase
         (await FindAsync(prefix)).Should().BeEmpty();
     }
 
+    // The statement runs, but its rows cannot be converted into the requested result type.
+    [Theory]
+    [InlineData("none")]
+    [InlineData("dictionary")]
+    [InlineData("list")]
+    public async Task TypedRunStatement_RowConversionFailure_Caught_FaultsAndRollsBack(string parameterStyle)
+    {
+        await InitializeSqliteXMAsync();
+        string prefix = $"TypedConvFail_{NewPrefix()}";
+        string savedName = $"{prefix}_Saved";
+
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            await new SimpleEntity { Name = savedName, Age = 1 }.SaveAsync();
+
+            // The text in Name is returned under the column name Age, so it cannot be converted to SimpleEntity.Age (an int).
+            Func<Task> act = parameterStyle switch
+            {
+                "dictionary" => () => ctx.RunStatementAsync<SimpleEntity>(
+                    "SELECT Name AS Age FROM SimpleEntity WHERE Name = @Name",
+                    new Dictionary<string, object?> { ["Name"] = savedName }),
+                "list" => () => ctx.RunStatementAsync<SimpleEntity>(
+                    "SELECT Name AS Age FROM SimpleEntity WHERE Name = @p0",
+                    new List<object> { savedName }),
+                _ => () => ctx.RunStatementAsync<SimpleEntity>(
+                    $"SELECT Name AS Age FROM SimpleEntity WHERE Name = '{savedName}'")
+            };
+
+            (await act.Should().ThrowAsync<SxmException>())
+                .Which.ErrorCode.Should().Be(SxmDefines.SxmErrorCode.DataConversionFailure);
+
+            ctx.IsFaulted.Should().BeTrue();
+        }
+
+        (await FindAsync(prefix)).Should().BeEmpty("a failed operation faults the transaction, so dispose rolls back");
+    }
+
+    [Fact]
+    public async Task DisposedTransaction_RunStatementAsync_ThrowsObjectDisposedException()
+    {
+        await InitializeSqliteXMAsync();
+
+        SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.DisposeAsync();
+
+        Dictionary<string, object?> named = new Dictionary<string, object?> { ["Age"] = 1 };
+        List<object> positional = new List<object> { 1 };
+        SimpleEntity parameterObject = new SimpleEntity { Age = 1 };
+
+        Func<Task>[] calls =
+        {
+            () => ctx.RunStatementAsync("SELECT id FROM SimpleEntity"),
+            () => ctx.RunStatementAsync("SELECT id FROM SimpleEntity WHERE Age = @Age", named),
+            () => ctx.RunStatementAsync("SELECT id FROM SimpleEntity WHERE Age = @p0", positional),
+            () => ctx.RunStatementAsync("SELECT id FROM SimpleEntity WHERE Age = @Age", parameterObject),
+            () => ctx.RunStatementAsync<SimpleEntity>("SELECT id FROM SimpleEntity"),
+            () => ctx.RunStatementAsync<SimpleEntity>("SELECT id FROM SimpleEntity WHERE Age = @Age", named),
+            () => ctx.RunStatementAsync<SimpleEntity>("SELECT id FROM SimpleEntity WHERE Age = @p0", positional),
+            () => ctx.RunStatementAsync<SimpleEntity, SimpleEntity>("SELECT id FROM SimpleEntity WHERE Age = @Age", parameterObject)
+        };
+
+        foreach (Func<Task> call in calls)
+        {
+            await call.Should().ThrowAsync<ObjectDisposedException>();
+        }
+    }
+
     private static async Task<List<SimpleEntity>> FindAsync(string prefix)
     {
         await using SxmTransaction verify = new SxmTransaction(TestDatabaseName);

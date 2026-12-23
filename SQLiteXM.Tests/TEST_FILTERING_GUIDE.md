@@ -1,6 +1,6 @@
 # SQLiteXM Test Filtering Guide
 
-**997 tests per target framework** (`net8.0` and `net10.0`, so 1,994 executions in a full run) across 49 test classes.
+**1,025 tests per target framework** (`net8.0` and `net10.0`, so 2,050 executions in a full run) across 49 test classes.
 
 - `[Trait("Category", "Performance")]` on `MultiDatabasePerformanceTests` (12 tests)
 
@@ -14,7 +14,7 @@ Everything else is untagged, so `Category!=Performance` is the practical "fast s
 ```powershell
 dotnet test --configuration Debug
 ```
-Runs 997 tests on `net8.0` and again on `net10.0` (1,994 executions)
+Runs 1,025 tests on `net8.0` and again on `net10.0` (2,050 executions)
 
 ### 2. Run everything EXCEPT performance tests
 ```powershell
@@ -65,11 +65,9 @@ dotnet test --configuration Debug -t
 dotnet test --configuration Debug --filter "Category!=Performance&FullyQualifiedName!~LargeSchemaInitializationBenchmark"
 ```
 
-### Functional tests (984 per target framework)
+### Functional tests (1,012 per target framework)
 
-That is 997 minus the 12 trait-tagged performance tests and the 1 untagged benchmark. If you filter only on `Category!=Performance`, you get 985 per target framework
-
-transactions and transaction patterns, transaction fault/cancellation/nesting behavior, failed LINQ reads, `Guid` byte-order consistency, mixed unit of work, LINQ aggregates and predicates, and direct tests of internal components (connections, the internal unit-of-work transaction, the ambient transaction stack, transaction failure cleanup, database initialization and helpers, helper/conversion methods, logging and serialization).
+That is 1,025 minus the 12 trait-tagged performance tests and the 1 untagged benchmark. If you filter only on `Category!=Performance`, you get 1,013 per target framework
 
 Per-class counts are listed in [README.md](README.md).
 

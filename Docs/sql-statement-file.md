@@ -20,15 +20,21 @@ The SQL Statements file is a JSON document containing arrays for database defini
 
 ```json
 {
-  "databases": [ /* Database definitions */ ],
+  "databases": [ ],
 
-  "insert":  [ /* INSERT statements  */ ],
-  "select":  [ /* SELECT statements  */ ],
-  "update":  [ /* UPDATE statements  */ ],
-  "delete":  [ /* DELETE statements  */ ],
-  "trigger": [ /* TRIGGER statements */ ]
+  "insert":  [ ],
+  "select":  [ ],
+  "update":  [ ],
+  "delete":  [ ],
+  "trigger": [ ]
 }
 ```
+
+The `databases` array holds the database definitions. The `insert`, `select`, `update`, `delete` and `trigger` arrays hold the SQL
+statements of each type, and each of them is optional.
+
+> ⚠️ **The file must be strict JSON.** To leave a comment in the file, add a property named `"_comment"` whose value is text, for example
+> `"_comment": "Statements for the orders screen"`. SQLiteXM ignores it.
 
 Below is a minimum valid `SqlStatements.json` file.
 
@@ -56,6 +62,15 @@ This instructs SQLiteXM to create a SQLite database file named `MainDb` in the a
 - There must be at least one database defined in your `SqlStatements.json` file
 - Exactly one database must be marked as the default database
 - You can define as many non-default databases as needed
+- A database name becomes the name of the database file, so it cannot contain characters that are not allowed in a file name (for example `/`, `\` or `:`)
+- A database name cannot be `main` or `temp`. SQLite reserves both names for its own use
+- `isDefault` must be the JSON value `true` or `false`, without quotes. The text `"true"` is not treated as true
+- The field names `database` and `isDefault` must be spelled exactly as shown, including upper and lower case
+
+If the file breaks one of these rules, or is not valid JSON, initialization fails with an `ArgumentException` whose message is
+`Invalid SQL statements file. The SQL statements file must be valid JSON.` That message is general. The specific reason is
+one level down: the exception's `InnerException` is an `AggregateException`, and the first entry in its `InnerExceptions` list
+describes the actual problem.
 
 Most SQLiteXM applications use a single SQLite database. However, SQLiteXM also supports applications that need to organize data across 
 multiple SQLite databases.
@@ -122,9 +137,10 @@ Below is an example definition for an INSERT statement, which would be placed in
 ```
 
 INSERT, SELECT, UPDATE, and DELETE statements all use the same three fields for their definitions:
-- **Statement Name** - Identifier for the statement. Names must be unique across categories (`insert`, `select`, `update`, `delete`). Name-based lookup checks the categories in the order `select`, `update`, `delete`, `insert` and uses the first match, so a name used in more than one category might load the wrong statement.
+- **Statement Name** - Identifier for the statement. Names must be unique across categories (`insert`, `select`, `update`, `delete`). Name-based lookup checks the categories in the order `select`, `update`, `delete`, `insert` and uses the first match, so a name used in more than one category might load the wrong statement. Names are compared without regard to upper and lower case, so `getUser` and `GetUser` are the same name. If the same name appears twice within one category, the first definition is kept and the later one is ignored without an error.
 
-- **Table Name** - The target table
+- **Table Name** - The name of the table the statement works on. When a statement involves more than one table, name the main table (such as the table being written to). Note that if you pass a parameter object to RunStatementAsync, only properties matching columns on this single Table Name are bound—to supply parameters for columns across multiple tables, pass a Dictionary<string, object?> or List<object> instead.
+
 
 - **Statement** - The actual SQL code
 
@@ -141,7 +157,15 @@ SQLiteXM supports two parameter styles for named SQL statements:
 
 SQL statements that include parameters can use either named parameters, as in the example above 
 (e.g., `@username`, `@email`, `@created_at`), or positional parameters (e.g., `@p0`, `@p1`, etc.).
-SQLiteXM supports both parameter styles, but you cannot mix named and positional parameters within the same statement.
+The style is decided by how you call the statement, not by the file. Each call to `RunStatementAsync` supplies its parameters in one form:
+
+| You pass | Parameter style the statement must use |
+|---|---|
+| A `Dictionary<string, object?>` | Named. The key `email` fills `@email` |
+| A `List<object>` | Positional. The first item fills `@p0`, the second `@p1`, and so on |
+| A parameter object | Named. The property `email` fills `@email`, provided `email` is also a column of the statement's `Table Name` |
+
+Because one call supplies only one form, a statement cannot mix named and positional parameters.
 
 ---
 ### Statement Definition Reference
@@ -289,7 +313,7 @@ Unlike named SQL statements, triggers do not have a Statement Name.
 - **Database** - The name of the database where the trigger should run. This is required when more than one database is defined. 
 When only one database is defined, you can simply remove or omit the `"Database": "xxx"` field entirely.
 
-- **Table Name** - This is the table name immediately after the `ON` keyword in the trigger statement. In SQL, this is known as the trigger table.
+	- **Table Name** - This is the table name immediately after the `ON` keyword in the trigger statement. In SQL, this is known as the trigger table. A trigger whose `Table Name` does not match a registered entity is **not created**. SQLiteXM does not raise an error for this; it only writes an `Unassigned trigger(s) detected` warning to its log.
 
 - **Statement** - The actual trigger statement
 
@@ -553,6 +577,9 @@ This example separates transactional data from analytics data for better organiz
 }
 ```
 ## Best Practices
+
+> ✏️ **Note:** The snippets in this section use `//` comments and `...` only to annotate the examples. Neither is valid in the
+> real file, which must be strict JSON.
 
 ### 1. **Use Descriptive Statement Names**
 

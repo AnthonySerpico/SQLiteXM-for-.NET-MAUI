@@ -86,8 +86,8 @@ columns, indexes, triggers, and relationships.
 
 If you are unfamiliar with entities, read the first two sections of  ➡️ **[Defining Entities](./defining-entities.md)**.
 
-The example below shows a simple entity class named `User` with three properties: `Name`, `Age`, and `Email`. The `Email` property is indexed to improve query performance.
-During initialization, SQLiteXM will create a table named `User` with three columns: `Name`, `Age`, and `Email`. An index will be created on the `Email` column.
+The example below shows a simple entity class named `User` with four properties: `Name`, `Age`, `LastLogin`, and `Email`. The `Email` property is indexed to improve query performance.
+During initialization, SQLiteXM will create a table named `User` with four columns: `Name`, `Age`, `LastLogin`, and `Email`. An index will be created on the `Email` column.
 
 ```csharp
 using SQLiteXM;
@@ -102,6 +102,7 @@ public class User : SxmEntity
     [Index]
     public string? Email { get; set; }
 }
+```
 
 ### What Does SxmEntity Provide?
 
@@ -245,7 +246,10 @@ decide *where* in your app it makes the most sense to await initialization.
 ## 5. Start Working With Your Data
 
 Once initialization is complete, SQLiteXM is ready for normal application use.
-You can create and save entities, query and modify data using LINQ or SQL, and begin using transactions.
+You can create and save entities, query and modify data using LINQ or SQL, and 
+begin using transactions. This example, while pointless, demonstrates the basic 
+workflow of creating, saving, querying, and updating an entity and mixing LINQ 
+with SQL in the same transaction.
 
 This is covered fully in: ➡️ **[Working With Data](./working-with-data.md)**
 
@@ -269,9 +273,12 @@ await using (SxmTransaction ctx = new SxmTransaction())
         ctx.GetTable<User>()
            .FirstOrDefault(u => u.Name == "Alice");
 
+    // Set the last login to now (UTC).
+    existingUser.LastLogin = DateTime.UtcNow;
+
     // Execute SQL within the same transaction.
     await ctx.RunStatementAsync(
-        "UPDATE User SET LastLogin = CURRENT_TIMESTAMP WHERE Name = 'Alice'");
+        "UPDATE User SET LastLogin = @LastLogin WHERE Name = @Name", existingUser);
 
     // Modify and persist the entity.
     existingUser.Age = 31;

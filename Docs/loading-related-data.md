@@ -64,11 +64,12 @@ The two properties do different jobs:
 | `PublisherId` | `[ForeignKey]` | Stored in the database. Holds the `id` of a row in the `Publisher` table. |
 | `Publisher` | `[NotColumn]` | Not stored in the database. Holds a `Publisher` object in memory. |
 
-`[NotColumn]` is required here. Without it, SQLiteXM would try to create a database column to hold
-a whole `Publisher` object, which is not something SQLite can store.
+`[NotColumn]` is required here. It is what marks `Publisher` as a navigation property. Without it,
+SQLiteXM does not register the relationship, and `LoadWith(b => b.Publisher)` throws an
+`ArgumentException` saying that `'Publisher' is not a navigation property`.
 
 > ✏️ **Note:** Make the foreign key nullable (`long?`) when the relationship is optional. SQLite
-> allows a `NULL` foreign key, but rejects one that points at a row that does not exist.
+> allows a `NULL` foreign key. 
 
 ---
 
@@ -265,24 +266,30 @@ deep inside a query. Every message names the entity, explains the cause, and sug
 
 | Message contains | Cause | Fix |
 |---|---|---|
-| `is not a navigation property` | The property is a mapped column, or has no association | Pass a `[NotColumn]` property whose type is the related entity |
-| `has no navigation properties` | The entity has no navigation property at all | Add a `[ForeignKey]` property and a matching `[NotColumn]` property |
-| `declares N foreign keys referencing` | Two or more foreign keys point at the same table | Use an explicit join, as shown above |
 | `is not a navigation property selector` | The expression is not a simple property access | Use the form `x => x.RelatedEntity` |
+| `must select a navigation property of` | The expression does not start from the lambda parameter, for example `b => other.Publisher` | Use the form `x => x.RelatedEntity` |
+| `declares N foreign keys referencing` | Two or more foreign keys point at the same table | Use an explicit join, as shown above |
+| `is not a navigation property` (without the word `selector`) | The property is a mapped column, or has no association | Pass a `[NotColumn]` property whose type is the related entity |
 
-The message also lists the navigation properties that **are** available on the entity, which makes
-a typo easy to spot.
+The `is not a navigation property` message ends with a list of the navigation properties that **are**
+available on the entity, which makes a typo easy to spot. If the entity has none, the message ends
+with `has no navigation properties` instead. In that case, add a `[ForeignKey]` property and a
+matching `[NotColumn]` property.
 
 ---
 
 ## Checklist
 
-Use this when a navigation property comes back `null` unexpectedly:
+**If `LoadWith` throws `is not a navigation property`**, check the set-up:
 
 * The related entity inherits from `SxmEntity`
 * A `[ForeignKey]` property holds the related row's `id`
+* The name in `[ForeignKey(...)]` exactly matches the related class name, including upper and lower case
 * A `[NotColumn]` property of the related entity's type exists
 * Both entity types are registered with `SxmDatabase.StartInitialization(...)`
+
+**If the navigation property comes back `null` unexpectedly:**
+
 * `LoadWith` was called on the query you actually awaited
 * The foreign key value matches a row that exists
 

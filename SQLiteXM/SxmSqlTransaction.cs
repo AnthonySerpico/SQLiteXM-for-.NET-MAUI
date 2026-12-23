@@ -314,7 +314,7 @@ namespace SQLiteXM
         internal async Task<List<TResult>> RunStatementAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(string sqlOrStatementName, Dictionary<string, object?> sqlStatementParameters) where TResult : class, new()
         {
             List<Dictionary<string, object?>> runSqlStatementResponse = await RunStatementAsync(sqlOrStatementName, sqlStatementParameters).ConfigureFalse();
-            return SxmHelpers.PopulateUserRecord<TResult>(runSqlStatementResponse);
+            return MapRowsOrFault<TResult>(runSqlStatementResponse);
         }
 
         /// <summary>
@@ -360,7 +360,28 @@ namespace SQLiteXM
         internal async Task<List<TResult>> RunStatementAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(string sqlOrStatementName, List<object> sqlStatementParameters) where TResult : class, new()
         {
             List<Dictionary<string, object?>> runSqlStatementResponse = await RunStatementAsync(sqlOrStatementName, sqlStatementParameters).ConfigureFalse();
-            return SxmHelpers.PopulateUserRecord<TResult>(runSqlStatementResponse);
+            return MapRowsOrFault<TResult>(runSqlStatementResponse);
+        }
+
+        /// <summary>
+        /// Maps raw result rows onto <typeparamref name="TResult"/>, faulting the transaction if a row cannot be converted.
+        /// </summary>
+        /// <remarks>
+        /// A conversion failure reaches the caller as an exception, so it must fault the transaction like any other
+        /// failed operation. Otherwise dispose would commit work, including the statement that produced these rows,
+        /// after the caller was told the operation failed.
+        /// </remarks>
+        private List<TResult> MapRowsOrFault<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(List<Dictionary<string, object?>> rows) where TResult : class, new()
+        {
+            try
+            {
+                return SxmHelpers.PopulateUserRecord<TResult>(rows);
+            }
+            catch
+            {
+                _encounteredError = true;
+                throw;
+            }
         }
 
         /// <summary>

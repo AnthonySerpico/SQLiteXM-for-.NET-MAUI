@@ -516,8 +516,9 @@ namespace SQLiteXM
         /// such inserts may fail with <see cref="InvalidOperationException"/>. Use <see cref="SxmEntity.SaveAsync()"/> for those entities instead.
         /// </para>
         /// <para>
-        /// All entities must be new (<c>id == 0</c>) and of runtime type
-        /// validated before any row is written. Rows are grouped <paramref name="statementCount"/> per INSERT statement,
+        /// All entities must be new (<c>id == 0</c>) and of runtime type <typeparamref name="T"/>; the list is
+        /// validated before any row is written, and any validation failure faults the context so the transaction
+        /// rolls back on dispose. Rows are grouped <paramref name="statementCount"/> per INSERT statement,
         /// capped so no statement binds more than 1000 parameters. One prepared statement is reused across batches.
         /// </para>
         /// <para>
@@ -538,19 +539,29 @@ namespace SQLiteXM
             where T : SxmEntity
         {
             ThrowIfDisposed();
-            if (statementCount < 1) throw new ArgumentOutOfRangeException(nameof(statementCount), "statementCount must be at least 1.");
-            SxmBulkInsertHelpers.ValidateNewEntities(entities, nameof(entities));
 
-            if (entities.Count == 0)
-                return Task.FromResult(0);
-
-            Type entityType = typeof(T);
-            for (int i = 0; i < entities.Count; i++)
+            try
             {
-                if (entities[i].GetType() != entityType)
-                    throw new ArgumentException(
-                        $"BulkInsertAsync requires all entities to be of type '{entityType.Name}'. Entity at index {i} is '{entities[i].GetType().Name}'.",
-                        nameof(entities));
+                if (statementCount < 1) throw new ArgumentOutOfRangeException(nameof(statementCount), "statementCount must be at least 1.");
+                SxmBulkInsertHelpers.ValidateNewEntities(entities, nameof(entities));
+
+                if (entities.Count == 0)
+                    return Task.FromResult(0);
+
+                Type entityType = typeof(T);
+                for (int i = 0; i < entities.Count; i++)
+                {
+                    if (entities[i].GetType() != entityType)
+                        throw new ArgumentException(
+                            $"BulkInsertAsync requires all entities to be of type '{entityType.Name}'. Entity at index {i} is '{entities[i].GetType().Name}'.",
+                            nameof(entities));
+                }
+            }
+            catch
+            {
+                // Mark the transaction as faulted on any validation error so DisposeAsync rolls back.
+                _sqlTransaction.EncounteredError = true;
+                throw;
             }
 
             return ExecuteWriteAsync(async () =>
@@ -872,24 +883,36 @@ namespace SQLiteXM
         /// within the current transaction scope. The statement executes with no parameters and the results
         /// are automatically mapped to instances of <typeparamref name="TResult"/>.
         /// </remarks>
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
         public Task<List<TResult>> RunStatementAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(string sqlOrStatementName) where TResult : class, new()
-            => _sqlTransaction.RunStatementAsync<TResult>(sqlOrStatementName, new Dictionary<string, object?>());
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync<TResult>(sqlOrStatementName, new Dictionary<string, object?>());
+        }
 
         /// <summary>
         /// Executes a named SQL statement mapping <paramref name="userObjectParameters"/> onto the statement's
         /// parameters and projecting results into a list of <typeparamref name="TResult"/> entities.
         /// </summary>
         /// <seealso cref="SxmSqlTransaction"/>
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
         public Task<List<TResult>> RunStatementAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(string sqlOrStatementName, T userObjectParameters) where TResult : class, new()
-            => _sqlTransaction.RunStatementAsync<T, TResult>(sqlOrStatementName, userObjectParameters);
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync<T, TResult>(sqlOrStatementName, userObjectParameters);
+        }
 
         /// <summary>
         /// Executes a named SQL statement with a dictionary of named parameters and projects results
         /// into a list of <typeparamref name="TResult"/> entities.
         /// </summary>
         /// <seealso cref="SxmSqlTransaction"/>
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
         public Task<List<TResult>> RunStatementAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(string sqlOrStatementName, Dictionary<string, object?> sqlStatementParameters) where TResult : class, new()
-            => _sqlTransaction.RunStatementAsync<TResult>(sqlOrStatementName, sqlStatementParameters);
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync<TResult>(sqlOrStatementName, sqlStatementParameters);
+        }
 
 
         /// <summary>
@@ -902,37 +925,57 @@ namespace SQLiteXM
         /// within the current transaction scope. The statement executes with no parameters and returns
         /// untyped result dictionaries rather than mapped objects.
         /// </remarks>
-        public Task<List<Dictionary<string, object?>>> RunStatementAsync(string sqlOrStatementName) 
-            => _sqlTransaction.RunStatementAsync(sqlOrStatementName, new Dictionary<string, object?>());
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
+        public Task<List<Dictionary<string, object?>>> RunStatementAsync(string sqlOrStatementName)
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync(sqlOrStatementName, new Dictionary<string, object?>());
+        }
 
         /// <summary>
         /// Executes a named SQL statement mapping <paramref name="userObjectParameters"/> onto the statement's
         /// parameters and returns raw rows as dictionaries.
         /// </summary>
         /// <seealso cref="SxmSqlTransaction"/>
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
         public Task<List<Dictionary<string, object?>>> RunStatementAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(string sqlOrStatementName, T userObjectParameters)
-            => _sqlTransaction.RunStatementAsync<T>(sqlOrStatementName, userObjectParameters);
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync<T>(sqlOrStatementName, userObjectParameters);
+        }
 
         /// <summary>
         /// Executes a named SQL statement with a dictionary of named parameters and returns raw rows as dictionaries.
         /// </summary>
         /// <seealso cref="SxmSqlTransaction"/>
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
         public Task<List<Dictionary<string, object?>>> RunStatementAsync(string sqlOrStatementName, Dictionary<string, object?> sqlStatementParameters)
-            => _sqlTransaction.RunStatementAsync(sqlOrStatementName, sqlStatementParameters);
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync(sqlOrStatementName, sqlStatementParameters);
+        }
 
         /// <summary>
         /// Executes a named SQL statement with a list of positional parameter objects and projects results
         /// into a list of <typeparamref name="TResult"/> entities.
         /// </summary>
         /// <seealso cref="SxmSqlTransaction"/>
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
         public Task<List<TResult>> RunStatementAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TResult>(string sqlOrStatementName, List<object> sqlStatementParameters) where TResult : class, new()
-            => _sqlTransaction.RunStatementAsync<TResult>(sqlOrStatementName, sqlStatementParameters);
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync<TResult>(sqlOrStatementName, sqlStatementParameters);
+        }
 
         /// <summary>
         /// Executes a named SQL statement with a list of positional parameter objects and returns raw rows as dictionaries.
         /// </summary>
         /// <seealso cref="SxmSqlTransaction"/>
+        /// <exception cref="ObjectDisposedException">Thrown if this <see cref="SxmTransaction"/> has been disposed.</exception>
         public Task<List<Dictionary<string, object?>>> RunStatementAsync(string sqlOrStatementName, List<object> sqlStatementParameters)
-            => _sqlTransaction.RunStatementAsync(sqlOrStatementName, sqlStatementParameters);
+        {
+            ThrowIfDisposed();
+            return _sqlTransaction.RunStatementAsync(sqlOrStatementName, sqlStatementParameters);
+        }
     }
 }

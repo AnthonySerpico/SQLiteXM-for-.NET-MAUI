@@ -155,7 +155,7 @@ Key points:
 - **No self-inserting triggers.** `BulkInsertAsync` is not supported on tables with INSERT triggers that add rows back into the same table. Use `SaveAsync()` for those entities instead.
 - **`statementCount`** controls how many rows are written per `INSERT` statement. It defaults to 20, must be at least 1 (`ArgumentOutOfRangeException` otherwise), and is automatically capped so that no single statement binds more than 1000 parameters - larger statements bind measurably slower in `Microsoft.Data.Sqlite`. Fewer, larger statements mean fewer round trips; the default suits most workloads, so only change it if measurement shows a benefit.
 - **Its own transaction, always.** `SxmSql.BulkInsertAsync` never joins an ambient `SxmTransaction`. To bulk insert as part of a larger unit of work, use the transactional form described in [Bulk inserts inside a transaction](#bulk-inserts-inside-a-transaction).
-- **`databaseName`** is optional; when omitted, the default database is used.
+- **`databaseName`** is optional; when omitted, the entity types database is used.
 
 > 💡 **Insert is the only bulk operation with a standalone form.** Bulk *update* and *delete* are expressed as LINQ queries, so they require a transaction. See [Bulk Update Operations](./linq-queries.md#bulk-update-operations) and [Bulk Delete Operations](./linq-queries.md#bulk-delete-operations).
 
@@ -251,7 +251,7 @@ List<Customer> deleted = await SxmSql.RunStatementAsync<Customer>(statement, par
 ```
 The DELETE removes the row. The RETURNING clause returns the row that was deleted, allowing the caller to receive it as a Customer.
 
-> 💡 When a statement does not return rows, such as an INSERT, UPDATE, or DELETE without a RETURNING clause, RunStatementAsync returns an empty result list.
+> 💡 When a statement does not return rows, such as an UPDATE or DELETE without a RETURNING clause, RunStatementAsync returns an empty result list. An INSERT without a RETURNING clause returns the newly inserted record `id` and `synchId`.
 
 ### The RunStatementAsync overloads
 
@@ -269,7 +269,7 @@ The DELETE removes the row. The RETURNING clause returns the row that was delete
 // The SQL statement takes no parameters.
 static Task<List<TResult>> RunStatementAsync<TResult>(string sqlOrStatementName, string? databaseName = default);
 
-// `userObjectParameters` object provides the SQL parameters, public properties are matched by name to the SQL parameters in the statement.
+// `userObjectParameters` object provides the SQL parameters, settable public properties are matched by name to columns in the statement.
 static Task<List<TResult>> RunStatementAsync<T, TResult>(string sqlOrStatementName, T userObjectParameters, string? databaseName = default);
 
 // `sqlStatementParameters` Dictionary provides the SQL parameters, keyed by name to the SQL parameters in the statement.
@@ -285,7 +285,7 @@ static Task<List<TResult>> RunStatementAsync<TResult>(string sqlOrStatementName,
 // The SQL statement takes no parameters.
 static Task<List<Dictionary<string, object?>>> RunStatementAsync(string sqlOrStatementName, string? databaseName = default);
 
-// `userObjectParameters` object provides the SQL parameters, public properties are matched by name to the SQL parameters in the statement
+// `userObjectParameters` object provides the SQL parameters, settable public properties are matched by name to columns in the statement
 static Task<List<Dictionary<string, object?>>> RunStatementAsync<T>(string sqlOrStatementName, T userObjectParameters, string? databaseName = default);
 
 // `sqlStatementParameters` Dictionary provides the SQL parameters, keyed by name to the SQL parameters in the statement.
@@ -309,7 +309,10 @@ The first argument to every `RunStatementAsync` overload is called `sqlOrStateme
 1. Conceptually, the SQL statement is looked up by name in the `SqlStatements.json` file of the project. If a statement with that name exists, its contents are used as the SQL statement.
 2. If no statement with that name exists, the argument is treated as the SQL statement itself.
 
-Because `RunStatementAsync` accepts either a named statement or SQL text, a misspelled statement name is interpreted as SQL text. If the resulting text is not valid SQL, SQLite will report the resulting SQL error.
+Because `RunStatementAsync` accepts either a named statement or SQL text, a misspelled statement name is treated as SQL. 
+SQLiteXM checks the SQL before running it. If it finds SQLite cannot compile it, an `ArgumentException` is thrown with the message `The sql statement '...' could not be found or identified.` The same exception is thrown for embedded SQL that contains a syntax error, or that names a table or column that does not exist.
+
+> ⚠️ This is an `ArgumentException`, not a `SqliteException`, so a `catch (SqliteException)` block will not see it. The message quotes only the start of the text and does not include SQLite's own explanation of what is wrong. To see that explanation, set `EnableLogging = true` and look in the SQLiteXM log file (see [Logging](./database-configuration-options.md#logging)).
 
 In the example below, assume `GetAllCustomers` is defined in `SqlStatements.json` as `SELECT id, Name, Email FROM Customer`. The call site is then simply:
 
@@ -457,7 +460,7 @@ Both embedded SQL and named SQL statements are fully supported. The call site is
 // The SQL statement takes no parameters.
 Task<List<TResult>> RunStatementAsync<TResult>(string sqlOrStatementName);
 
-// `userObjectParameters` object provides the SQL parameters, public properties are matched by name to the SQL parameters in the statement
+// `userObjectParameters` object provides the SQL parameters, settable public properties are matched by name to columns in the statement
 Task<List<TResult>> RunStatementAsync<T, TResult>(string sqlOrStatementName, T userObjectParameters);
 
 // `sqlStatementParameters` Dictionary provides the SQL parameters, keyed by name to the SQL parameters in the statement.
@@ -473,7 +476,7 @@ Task<List<TResult>> RunStatementAsync<TResult>(string sqlOrStatementName, List<o
 // The SQL statement takes no parameters.
 Task<List<Dictionary<string, object?>>> RunStatementAsync(string sqlOrStatementName);
 
-// `userObjectParameters` object provides the SQL parameters, public properties are matched by name to the SQL parameters in the statement.
+// `userObjectParameters` object provides the SQL parameters, settable public properties are matched by name to columns in the statement.
 Task<List<Dictionary<string, object?>>> RunStatementAsync<T>(string sqlOrStatementName, T userObjectParameters);
 
 // `sqlStatementParameters` Dictionary provides the SQL parameters, keyed by name to the SQL parameters in the statement.
@@ -639,7 +642,7 @@ final commit. The point of using `Task.Run` here is not to reduce that
 execution time, but to prevent the approximately 0.5 seconds of database work
 from occupying the UI thread.
 
-> 💡 For a large number of *new* rows, `SxmSql.BulkInsertAsync` or `ctx.BulkInsertAsync` is faster still, because it issues one multi-row `INSERT` per 20 rows instead of one per row. See [Bulk inserts — `SxmSql.BulkInsertAsync`](#bulk-inserts--sxmsqlbulkinsertasync).
+> 💡 For a large number of *new* rows, `SxmSql.BulkInsertAsync` or `ctx.BulkInsertAsync` is faster still, because it issues one multi-row `INSERT` per 20 rows instead of one per row. See [Standalone Bulk Inserts — `SxmSql.BulkInsertAsync`](#standalone-bulk-inserts--sxmsqlbulkinsertasync).
 
 **Another consideration:**
 
@@ -673,7 +676,7 @@ catch (Exception ex)
 Inside a transaction, an exception on any statement:
 
 1. Marks the transaction as **faulted**.
-2. Causes any *subsequent* write attempts in the same block to be silently skipped, preventing cascading errors from statements that depend on the failed one.
+2. Causes any *subsequent* SQL statements in the same block to be silently skipped, preventing cascading errors from statements that depend on the failed one.
 3. Causes the transaction to be **rolled back automatically** when the transaction is disposed.
 
 The typical pattern is to wrap the entire `await using` block:
@@ -702,8 +705,9 @@ You cannot commit a faulted transaction. This would go against the implied all-o
 |---|---|
 | `InvalidOperationException` | Calling `CommitTransactionAsync()` on a faulted `SxmTransaction` (call `RollbackTransactionAsync()` first); missing generated INSERT/UPDATE/DELETE statement for an entity type; database-name mismatch when a transaction tries to join an ambient transaction that is bound to a different database. |
 | `ObjectDisposedException` | Using an `SxmTransaction` after it has been disposed. |
+| `ArgumentException` | `RunStatementAsync` was given a null or empty name, a statement name that is not in `SqlStatements.json`, or embedded SQL that SQLite cannot compile (a syntax error, or a table or column that does not exist). For the last two the message is `The sql statement '...' could not be found or identified.` |
 
-Statement-level failures (constraint violations, syntax errors, and so on) surface as SQLite exceptions, unchanged and unwrapped where practical.
+Failures that SQLite reports while a statement runs, such as a constraint violation (for example a duplicate value in a unique column), surface as `SqliteException`, unchanged and unwrapped where practical. A mistake in embedded SQL is different: SQLiteXM finds it before the statement runs and reports it as the `ArgumentException` above, so a `catch (SqliteException)` block will not see it.
 
 ---
 
@@ -731,5 +735,5 @@ Statement-level failures (constraint violations, syntax errors, and so on) surfa
 - **Do not commit manually unless you have a reason.** Auto-commit on dispose is the intended pattern. Manual `CommitTransactionAsync` / `RollbackTransactionAsync` are for advanced scenarios (batch boundaries, business-rule aborts, and similar).
 - **Wrap the block, not each statement.** Inside a transaction, individual failures already short-circuit the remaining writes. A single `try` / `catch` around the whole `await using` block is usually enough.
 - **Do not mix databases in one transaction.** An `SxmTransaction` is bound to one database. If you need to touch a second database, open a separate transaction for it.
-- **Keep transactions short-lived.** A transaction holds a database connection and, once any write has run, an open transaction. Open it, do the work, dispose it.
+- **Keep transactions short-lived.** A transaction holds a database connection and an open transaction. Open it, do the work, dispose it.
 

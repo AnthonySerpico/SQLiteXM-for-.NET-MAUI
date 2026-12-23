@@ -139,54 +139,63 @@ namespace SQLiteXM
                 }
             }
 
-            if (sqlStatementsFileType == SxmDefines.SqlStatementsFileType.Json)
+            // `SxmDefines.SqlStatementsFileType.Unknown` is processed as JSON, and currently the only SqlStatementsFileType supported in SQLiteXM.
+            if (sqlStatementsFileType == SxmDefines.SqlStatementsFileType.Json || sqlStatementsFileType == SxmDefines.SqlStatementsFileType.Unknown)
             {
                 if (!TryParseJson())
                     throw jsonEx ?? new ArgumentException("Invalid JSON SQL statements file.");
+
                 return true;
             }
 
+            // In the current implementation, `SxmDefines.SqlStatementsFileType.Xml` is not supported, but the code is left here for future extensibility.
             if (sqlStatementsFileType == SxmDefines.SqlStatementsFileType.Xml)
             {
                 if (!TryParseXml())
                     throw xmlEx ?? new ArgumentException("Invalid XML SQL statements file.");
+
                 return true;
             }
 
-            // unknown: prefer a heuristic, then fall back
-            char firstNonWs = '\0';
-            for (int i = 0; i < content.Length; i++)
+            // For now, `SxmDefines.SqlStatementsFileType.Unknown` is processed as JSON, and currently the only SqlStatementsFileType
+            // supported in SQLiteXM. However, in the future we may want to support and autodetect both XML and JSON.
             {
-                if (!char.IsWhiteSpace(content[i]))
+                // unknown: prefer a heuristic, then fall back
+                char firstNonWs = '\0';
+                for (int i = 0; i < content.Length; i++)
                 {
-                    firstNonWs = content[i];
-                    break;
+                    if (!char.IsWhiteSpace(content[i]))
+                    {
+                        firstNonWs = content[i];
+                        break;
+                    }
                 }
-            }
 
-            if (firstNonWs == '<')
-            {
-                if (TryParseXml()) return true;
-                if (TryParseJson()) return true;
-            }
-            else if (firstNonWs == '{' || firstNonWs == '[')
-            {
-                if (TryParseJson()) return true;
-                if (TryParseXml()) return true;
-            }
-            else
-            {
-                if (TryParseJson()) return true;
-                if (TryParseXml()) return true;
-            }
+                if (firstNonWs == '<')
+                {
+                    if (TryParseXml()) return true;
+                    if (TryParseJson()) return true;
+                }
+                else if (firstNonWs == '{' || firstNonWs == '[')
+                {
+                    if (TryParseJson()) return true;
+                    if (TryParseXml()) return true;
+                }
+                else
+                {
+                    if (TryParseJson()) return true;
+                    if (TryParseXml()) return true;
+                }
 
-            throw new ArgumentException(
-                "Invalid SQL statements file. The SQL statements file must be valid JSON or XML.",
-                new AggregateException(
-                    jsonEx ?? new Exception("JSON parse failed."),
-                    xmlEx ?? new Exception("XML parse failed.")
-                )
-            );
+                // Throw an exception if the file type cannot be deduced.     
+                throw new ArgumentException(
+                    "Invalid SQL statements file. The SQL statements file must be valid JSON or XML.",
+                    new AggregateException(
+                        jsonEx ?? new Exception("JSON parse failed."),
+                        xmlEx ?? new Exception("XML parse failed.")
+                    )
+                );
+            }
         }
 
         /// <summary>

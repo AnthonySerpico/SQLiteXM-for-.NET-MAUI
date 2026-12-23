@@ -26,7 +26,7 @@ In this example, the Customer class represents a customer record in the database
 
 | C# | | SQLite Database |
 |---|---|---|
-|`Customer` Object     | ─────►  | `Customer` table
+|`Customer` Object   | ─────►  | `Customer` table
 |`Name` Property     | ─────►  | `Name` column
 |`Email` Property    | ─────►  | `Email` column
 
@@ -103,7 +103,7 @@ public class Invoice : SxmEntity
 ```
 
 * When set to `false`, all public properties are automatically mapped to database columns unless marked with `[NotColumn]`
-* When set to `true`, or when omitted, only public properties marked with `[Column]` will be mapped
+* When set to `true`, or when `[Table]` is present without this property, only public properties marked with `[Column]` will be mapped. An entity with no `[Table]` attribute maps all public properties.
 
 The `Database` property tells SQLiteXM the database where the entity's corresponding table should be created.
 
@@ -536,7 +536,7 @@ public class Order : SxmEntity
 	public DateTime OrderDate { get; set; }
 
 	[Column]
-	[RequiredNotNull(0m)]
+	[RequiredNotNull("0")]  // Decimal values are stored as TEXT, so the default is a string
 	public decimal Total { get; set; }
 }
 
@@ -546,7 +546,7 @@ public class Order : SxmEntity
 AFTER INSERT ON OrderLine
 BEGIN
 	INSERT INTO AuditLog(Message, CreatedOn)
-	VALUES ('OrderLine inserted', CURRENT_TIMESTAMP);
+	VALUES ('OrderLine inserted', strftime('%Y-%m-%dT%H:%M:%f', 'now') || '0000Z');
 END;")]
 public class OrderLine : SxmEntity
 {
@@ -566,6 +566,8 @@ public class OrderLine : SxmEntity
 public class AuditLog : SxmEntity
 {
 	public string Message { get; set; } = string.Empty;
+
+	[Column(DataType = SQLiteXM.DataType.Text)]	
 	public DateTime CreatedOn { get; set; }
 }
 ```

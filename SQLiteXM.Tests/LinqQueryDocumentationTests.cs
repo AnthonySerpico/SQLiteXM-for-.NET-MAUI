@@ -855,6 +855,250 @@ public class LinqQueryDocumentationTests : TestBase
 
     #endregion
 
+    #region Value-Type Projections
+
+    // The async operators that follow a Select(...) used to require the projected type to be a
+    // class, so projecting to a value type such as decimal or long did not compile. These tests
+    // would fail to build if that constraint were reintroduced.
+
+    [Fact]
+    public async Task ValueTypeProjection_DecimalColumn_ToListAsync_ShouldReturnValues()
+    {
+        // Arrange
+        List<Customer> customers = await CreateTestCustomersAsync();
+        await CreateTestOrdersAsync(customers);
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Order> orders = ctx.GetTable<Order>();
+
+            List<decimal> amounts = await orders.Select(o => o.Amount).ToListAsync();
+            decimal[] amountsArray = await orders.Select(o => o.Amount).ToArrayAsync();
+
+            // Assert
+            decimal[] expected = { 1200.00m, 25.00m, 75.00m, 350.00m, 600.00m, 800.00m };
+            amounts.Should().BeEquivalentTo(expected);
+            amountsArray.Should().BeEquivalentTo(expected);
+            amounts.Min().Should().Be(25.00m);
+            amounts.Max().Should().Be(1200.00m);
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_DistinctLongColumn_ToListAsync_ShouldReturnUniqueValues()
+    {
+        // Arrange
+        List<Customer> customers = await CreateTestCustomersAsync();
+        await CreateTestOrdersAsync(customers);
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Order> orders = ctx.GetTable<Order>();
+
+            List<long> customerIds = await orders
+                .Select(o => o.CustomerId)
+                .Distinct()
+                .ToListAsync();
+
+            // Assert
+            long[] expected = { customers[0].id, customers[1].id, customers[2].id, customers[3].id };
+            customerIds.Should().BeEquivalentTo(expected);
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_GroupKey_ToListAsync_ShouldReturnKeys()
+    {
+        // Arrange
+        List<Customer> customers = await CreateTestCustomersAsync();
+        await CreateTestOrdersAsync(customers);
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Order> orders = ctx.GetTable<Order>();
+
+            List<long> loyalCustomers = await (
+                from o in orders
+                group o by o.CustomerId into g
+                where g.Sum(o => o.Amount) > 1000m
+                select g.Key
+            ).ToListAsync();
+
+            // Assert: only the first customer's orders (1200 + 25) total more than 1000.
+            loyalCustomers.Should().Equal(customers[0].id);
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_DateTimeColumn_ToListAsync_ShouldReturnValues()
+    {
+        // Arrange
+        List<Customer> customers = await CreateTestCustomersAsync();
+        List<Order> saved = await CreateTestOrdersAsync(customers);
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Order> orders = ctx.GetTable<Order>();
+
+            List<DateTime> orderDates = await orders.Select(o => o.OrderDate).ToListAsync();
+
+            // Assert
+            orderDates.Select(d => d.Ticks).Should().BeEquivalentTo(saved.Select(o => o.OrderDate.Ticks));
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_NullableValueType_ToListAsync_ShouldReturnValues()
+    {
+        // Arrange
+        await CreateTestCustomersAsync();
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Customer> customers = ctx.GetTable<Customer>();
+
+            List<int?> ages = await customers.Select(c => (int?)c.Age).ToListAsync();
+
+            // Assert
+            int?[] expected = { 36, 85, 87, 101, 98 };
+            ages.Should().BeEquivalentTo(expected);
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_SingleValueOperators_ShouldReturnValues()
+    {
+        // Arrange
+        List<Customer> customers = await CreateTestCustomersAsync();
+        await CreateTestOrdersAsync(customers);
+        long firstCustomerId = customers[0].id;
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Order> orders = ctx.GetTable<Order>();
+            IQueryable<long> customerIds = orders.Select(o => o.CustomerId);
+
+            long first = await customerIds.OrderBy(id => id).FirstAsync();
+            long firstMatching = await customerIds.FirstAsync(id => id == firstCustomerId);
+            decimal single = await orders.Where(o => o.Product == "Laptop").Select(o => o.Amount).SingleAsync();
+            long singleMatching = await customerIds.Distinct().SingleAsync(id => id == firstCustomerId);
+
+            // Assert
+            first.Should().Be(customers.Min(c => c.id));
+            firstMatching.Should().Be(firstCustomerId);
+            single.Should().Be(1200.00m);
+            singleMatching.Should().Be(firstCustomerId);
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_OrDefaultOperators_ShouldReturnZeroWhenEmpty()
+    {
+        // For a value type "default" is zero, not null. This is standard .NET behaviour.
+
+        // Arrange
+        List<Customer> customers = await CreateTestCustomersAsync();
+        await CreateTestOrdersAsync(customers);
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Order> orders = ctx.GetTable<Order>();
+            IQueryable<long> noIds = orders.Where(o => o.Product == "Nothing").Select(o => o.CustomerId);
+            IQueryable<long> allIds = orders.Select(o => o.CustomerId);
+
+            long firstOrDefault = await noIds.FirstOrDefaultAsync();
+            long firstOrDefaultMatching = await allIds.FirstOrDefaultAsync(id => id < 0);
+            long singleOrDefault = await noIds.SingleOrDefaultAsync();
+            long singleOrDefaultMatching = await allIds.SingleOrDefaultAsync(id => id < 0);
+
+            // Projecting to the nullable form is how a caller gets null instead of zero.
+            long? nullableFirstOrDefault = await orders
+                .Where(o => o.Product == "Nothing")
+                .Select(o => (long?)o.CustomerId)
+                .FirstOrDefaultAsync();
+
+            // Assert
+            firstOrDefault.Should().Be(0);
+            firstOrDefaultMatching.Should().Be(0);
+            singleOrDefault.Should().Be(0);
+            singleOrDefaultMatching.Should().Be(0);
+            nullableFirstOrDefault.Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_CountingAndTestingOperators_ShouldWork()
+    {
+        // Arrange
+        List<Customer> customers = await CreateTestCustomersAsync();
+        await CreateTestOrdersAsync(customers);
+        long firstCustomerId = customers[0].id;
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Order> orders = ctx.GetTable<Order>();
+            IQueryable<long> customerIds = orders.Select(o => o.CustomerId);
+
+            int count = await customerIds.CountAsync();
+            int countMatching = await customerIds.CountAsync(id => id == firstCustomerId);
+            long longCount = await customerIds.LongCountAsync();
+            bool any = await customerIds.AnyAsync();
+            bool anyMatching = await customerIds.AnyAsync(id => id < 0);
+            bool all = await customerIds.AllAsync(id => id > 0);
+            bool contains = await customerIds.ContainsAsync(firstCustomerId);
+            bool containsMissing = await customerIds.ContainsAsync(-1L);
+
+            // Assert
+            count.Should().Be(6);
+            countMatching.Should().Be(2);
+            longCount.Should().Be(6L);
+            any.Should().BeTrue();
+            anyMatching.Should().BeFalse();
+            all.Should().BeTrue();
+            contains.Should().BeTrue();
+            containsMissing.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task ValueTypeProjection_AggregateAndDictionaryOperators_ShouldWork()
+    {
+        // Arrange
+        await CreateTestCustomersAsync();
+
+        // Act
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Customer> customers = ctx.GetTable<Customer>();
+            IQueryable<int> ages = customers.Select(c => c.Age);
+
+            int max = await ages.MaxAsync(age => age);
+            int min = await ages.MinAsync(age => age);
+            int sum = await ages.SumAsync(age => age);
+            double average = await ages.AverageAsync(age => (double)age);
+            Dictionary<int, int> byAge = await ages.ToDictionaryAsync(age => age);
+            Dictionary<int, string> labelByAge = await ages.ToDictionaryAsync(age => age, age => "Age " + age);
+
+            // Assert: the ages are 36, 85, 87, 101 and 98.
+            max.Should().Be(101);
+            min.Should().Be(36);
+            sum.Should().Be(407);
+            average.Should().BeApproximately(81.4, 0.0001);
+            byAge.Keys.Should().BeEquivalentTo(new int[] { 36, 85, 87, 101, 98 });
+            labelByAge[36].Should().Be("Age 36");
+        }
+    }
+
+    #endregion
+
     #region Grouping and Aggregation
 
     [Fact]

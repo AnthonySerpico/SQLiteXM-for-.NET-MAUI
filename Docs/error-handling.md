@@ -47,6 +47,10 @@ dig it back out of an inner exception.
 ```csharp
 int sqliteBusy = 5; // SQLITE_BUSY: another connection holds a lock on the database.
 
+try
+{
+    await customer.SaveAsync();
+}
 catch (SqliteException ex) when (ex.SqliteErrorCode == sqliteBusy)
 {
 	// SQLiteXM's BusyTimeout has already elapsed by this point. Retrying after a
@@ -80,8 +84,10 @@ reworded in any release.
 
 ### Error Codes
 
-Every value below is reachable. `SxmErrorCode` describes states the library can
-actually produce — codes that became unreachable were removed in 2.0.0.
+Every value below is produced by library code — codes that became unreachable were
+removed in 2.0.0. Two of them, `AcquireLease` and `NoDatabaseExists`, are currently
+raised only by internal components that no public API calls, so you are unlikely
+to see them.
 
 Codes fall into two groups. **Specific conditions** identify a precise, known
 situation and usually tell you exactly what to fix. **Failure categories** classify
@@ -189,7 +195,7 @@ intact?*
 
 Two things to keep in mind before using these tables:
 
-- **Completeness varies by design.** Narrow APIs such as `DropTableAsync` list
+- **Completeness varies by design.** Narrow APIs such as `CommitTransactionAsync` list
   every `SxmException` code they can produce. Façade APIs such as `SaveAsync`
   run through the connection, query, and mapping layers, so their realistic
   failure surface is most of the enum. For those, the table names the codes you
@@ -209,27 +215,25 @@ handling is always the same — let it through.
 
 | API | `SxmException` codes | Also possible | Notes |
 |---|---|---|---|
-| `SxmDatabase.StartInitialization` | — | `ArgumentException` | Fire-and-forget. Initialization runs in the background and **failures do not surface here** — they surface at `EnsureReadyAsync`. Argument validation on the options is immediate. |
-| `SxmDatabase.InitializeAsync` | `InvalidDBName`, `DbVersionFormatError`, `UnknownSynchCommand` — all mean a malformed SQL statements file<br>`SchemaFailure` | `ArgumentException`, `InvalidOperationException`, `SqliteException` | `InvalidOperationException` means the database name was already registered. `ArgumentException` comes from options validation. Both are setup bugs — fix the call, do not retry. |
-| `SxmDatabase.EnsureReadyAsync` | `InvalidDBName`, `DbVersionFormatError`, `UnknownSynchCommand`, `SchemaFailure` | `ArgumentException` | Surfaces failures from the background initialization started by `StartInitialization`. Await it before first use. |
-| `SxmDatabase.RegisterEntitiesAsync` | `SchemaFailure`, `MappingFailure` | `ArgumentException`, `InvalidOperationException`, `SqliteException` | `ArgumentException` means a type does not derive from `SxmEntity` or is abstract. `InvalidOperationException` means SQLiteXM is not initialized yet. Returns silently for a null or empty list. |
-| `SxmSchemaRegistration.RegisterEntitySchemaAsync` | `SchemaFailure` | `ArgumentException`, `ArgumentNullException`, `InvalidDataException`, `InvalidOperationException`, `SqliteException` | `InvalidDataException` means the target database is missing or undefined; `InvalidOperationException` means an entity name collision. On failure the registration is rolled back, so a corrected retry is safe. |
-| `SxmSchemaRegistration.IsSchemaRegistered` | — | — | Pure lookup. Does not throw. |
+| `SxmDatabase.StartInitialization` | — | none | Fire-and-forget. Initialization runs in the background and **failures do not surface here** — they surface at `EnsureReadyAsync`. |
+| `SxmDatabase.InitializeAsync` | `InvalidDBName`, `DbVersionFormatError`, `UnknownSynchCommand` — all mean a malformed SQL statements file<br>`SchemaFailure` | `ArgumentException`, `InvalidOperationException`, `SqliteException` | `InvalidOperationException` means the database name was already registered. `ArgumentException` comes from options validation, an unreadable stream, or a problem in the SQL statements file (for a file problem, the specific reason is in the inner exception). Both are setup bugs — fix the call, do not retry. |
+| `SxmDatabase.EnsureReadyAsync` | `InvalidDBName`, `DbVersionFormatError`, `UnknownSynchCommand`, `SchemaFailure`, `MappingFailure` | `ArgumentException`, `InvalidOperationException`, `InvalidDataException`, `SqliteException` | Surfaces failures from the background initialization started by `StartInitialization`: whatever `InitializeAsync` or `RegisterEntitiesAsync` threw arrives here unchanged, so the notes on those two rows apply. Await it before first use. |
+| `SxmDatabase.RegisterEntitiesAsync` | `SchemaFailure`, `MappingFailure` | `ArgumentException`, `InvalidOperationException`, `InvalidDataException`, `SqliteException` | `ArgumentException` means a type does not derive from `SxmEntity` or is abstract. `InvalidOperationException` means SQLiteXM is not initialized yet, or two entity classes share a name. `InvalidDataException` means the entity's `[Table(Database = ...)]` names a database that is not configured. On failure the entity's registration is rolled back, so a corrected retry is safe. Returns silently for a null or empty list once SQLiteXM is initialized. |
 
 ### Entities
 
 | API | `SxmException` codes | Also possible | Notes |
 |---|---|---|---|
-| `SxmEntity.SaveAsync` | `UnknownSqlStatement` (schema not registered), `DataConversionFailure` (entity and stored schema have diverged), `ConnectionBlockedBackgrounded` (app is backgrounded)<br><br>**Plus any code from the underlying connection, query, or mapping operation** | `InvalidOperationException`, `SqliteException` | Runs through connection acquisition, statement execution, and value mapping, so connection, lock, query and conversion failures all surface here. **Inside a faulted transaction this returns without doing anything rather than throwing** — a silent no-op, not a success. `SqliteException` is the arm that catches constraint violations. |
-| `SxmEntity.DeleteAsync` | `QueryFailure`, `SchemaFailure`<br><br>**Plus any code from the underlying connection or query operation** | `SqliteException` | No-ops if the record does not exist, and no-ops inside a faulted transaction. A foreign-key violation arrives as `SqliteException`, not `SxmException`. |
+| `SxmEntity.SaveAsync` | `DataConversionFailure` (entity and stored schema have diverged), `ConnectionBlockedBackgrounded` (app is backgrounded)<br><br>**Plus any code from the underlying connection, query, or mapping operation** | `InvalidOperationException`, `SqliteException` | Runs through connection acquisition, statement execution, and value mapping, so connection, lock, query and conversion failures all surface here. **Inside a faulted transaction this returns without doing anything rather than throwing** — a silent no-op, not a success. `SqliteException` is the arm that catches constraint violations. An entity type that has not been registered throws `InvalidOperationException` when the entity is constructed, before `SaveAsync` can be called. |
+| `SxmEntity.DeleteAsync` | `QueryFailure`, `SchemaFailure`<br><br>**Plus any code from the underlying connection or query operation** | `InvalidOperationException`, `SqliteException` | No-ops if the record does not exist, and no-ops inside a faulted transaction. A foreign-key violation arrives as `SqliteException`, not `SxmException`. |
 
 ### Queries and Statements
 
 | API | `SxmException` codes | Also possible | Notes |
 |---|---|---|---|
-| `SxmSql.RunStatementAsync` | `UnknownSqlStatement` (name not in the statements file), `MissingSQL` (no SQL supplied), `QueryFailure`<br><br>**Plus any code from connection acquisition** | `ArgumentException`, `SqliteException` | Connection acquisition happens first, so `LockDb`, `AcquireLease` and `ConnectionBlockedBackgrounded` can all precede the query itself. Constraint violations arrive as `SqliteException` — this is the most common place to need that arm. |
-| `SxmTransaction.RunStatementAsync` | Same as `SxmSql.RunStatementAsync` | `ArgumentException`, `ObjectDisposedException`, `SqliteException` | Reuses the transaction's existing connection, so connection-acquisition codes are less likely. A failure marks the context faulted: subsequent writes no-op and `CommitTransactionAsync` throws until you call `RollbackTransactionAsync`. |
-| `SxmTable<T>.LoadWith` / enumeration | `QueryFailure`, `DataConversionFailure`, `MappingFailure` | `SqliteException`, `InvalidOperationException`, `NotSupportedException` | **Execution is deferred.** `LoadWith` itself does almost nothing; failures surface when the query is enumerated or awaited, so put the `try` around the enumeration, not the query construction. `NotSupportedException` means an expression LinqToDB cannot translate. |
+| `SxmSql.RunStatementAsync` | `QueryFailure`, `ConnectionFailure`, `ConnectionBlockedBackgrounded` (app is backgrounded), `DataConversionFailure` (typed overloads: a row could not be converted to the result type), `UnknownSqlStatement` (parameter-object overloads: the statement has no identifiable target table), `MissingSQL` (a named statement whose SQL text is empty), `TransactionFailure` (the commit failed) | `ArgumentException`, `SqliteException` | **`ArgumentException` covers the most common mistakes:** a null or empty name, a name that is not in the statements file, and SQL that SQLite cannot compile (a syntax error, or a table or column that does not exist). None of these arrives as `SxmException` or `SqliteException`. Each call uses a private connection, so `LockDb` and `AcquireLease` do not occur. Constraint violations arrive as `SqliteException` — this is the most common place to need that arm. |
+| `SxmTransaction.RunStatementAsync` | Same as `SxmSql.RunStatementAsync` | `ArgumentException`, `ObjectDisposedException`, `SqliteException` | Reuses the transaction's existing connection, so connection-acquisition codes are less likely. A failure marks the context faulted: subsequent writes and `RunStatementAsync` calls no-op (a skipped statement returns an empty list) and `CommitTransactionAsync` throws until you call `RollbackTransactionAsync`. |
+| `SxmTable<T>.LoadWith` / enumeration | — | `ArgumentException`, `SqliteException`, `InvalidOperationException`, `NotSupportedException` | **`LoadWith` validates the navigation property immediately** and throws `ArgumentException` (or `ArgumentNullException`) at the call if the expression does not select a registered navigation property. **Execution of the query is deferred:** query failures surface when the query is enumerated or awaited, and they are not wrapped, so a query that fails to run arrives as `SqliteException`. Put the `try` around both the `LoadWith` call and the enumeration. `NotSupportedException` means an expression LinqToDB cannot translate. |
 
 ### Transactions
 
@@ -242,16 +246,13 @@ handling is always the same — let it through.
 
 | API | `SxmException` codes | Also possible | Notes |
 |---|---|---|---|
-| `SxmConnectionManager.RunWorkersAsync` | `AcquireLease` (connection is shutting down), `ConnectionBlockedBackgrounded`, `LockDb` | `ArgumentException`, `ArgumentNullException`, `SqliteException` | Whatever a worker throws propagates to the caller. `AcquireLease` during shutdown is expected, not a defect. |
-| `SxmConnectionManager.ShutdownAsync` | — | `ArgumentNullException`, `SqliteException` | No-ops if the database is not found. Waits for in-flight operations before closing. |
 | `SxmLifecycleManager.OnSleep`<br>`SxmLifecycleManager.OnResume` | — | — | **Deliberately do not throw.** Both are idempotent and safe to call from platform lifecycle callbacks without a `try`. See [Application Lifecycle](application-lifecycle.md). |
 
 ### Schema and Diagnostics
 
 | API | `SxmException` codes | Also possible | Notes |
 |---|---|---|---|
-| `SxmSql.DropTableAsync` | `TableHasDependents` — other tables reference this one<br>`QueryFailure`, `SchemaFailure` | `SqliteException` | Complete list. `TableHasDependents` is raised **before any DDL runs**, so the schema is untouched and the message names every dependent table in the order you need to drop them. |
-| `SxmDatabaseDescriptor.GetWalFileSize` | — | `ArgumentException`, `InvalidOperationException` | Returns `0` when the WAL file does not exist rather than throwing. `InvalidOperationException` means the database folder was never configured. |
+| `SxmSql.DropTableAsync` | `TableHasDependents` — other tables reference this one<br>`QueryFailure`, `SchemaFailure`, `ConnectionFailure`, `ConnectionBlockedBackgrounded`, `TransactionFailure` | `ArgumentException`, `SqliteException` | `TableHasDependents` is raised **before any DDL runs**, so the schema is untouched and the message names every dependent table in the order you need to drop them. `ArgumentException` means the table name is null or blank. |
 
 <!-- The following section is a placeholder for future expansion. It is not yet complete.
 ### Key-Value Store

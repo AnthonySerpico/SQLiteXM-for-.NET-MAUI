@@ -258,6 +258,6 @@ await using (SxmTransaction ctx = new SxmTransaction())
 1. **SQLiteXM supports concurrency** — use separate `SxmTransaction` instances or standalone mode for concurrent operations.
 2. **Each transaction gets its own connection** — SQLite coordinates access between them.
 3. **Never use the same `SxmTransaction` concurrently** — it wraps a non-thread-safe `SqliteConnection`.
-4. **Operations inside a transaction block automatically use that transaction** — they share the same connection and must execute sequentially.
+4. **Inside a transaction block, `SaveAsync()`, `DeleteAsync()`, `ctx.GetTable<T>()` and `ctx.RunStatementAsync(...)` use that transaction** — they share the same connection and must execute sequentially. The static `SxmSql` methods are the exception: they always open their own connection and commit on their own, even when called inside a transaction block. Inside a block, use `ctx.RunStatementAsync(...)` and `ctx.BulkInsertAsync(...)` instead.
 
 For more on transactions and execution modes, see [Working with Data](./working-with-data.md).

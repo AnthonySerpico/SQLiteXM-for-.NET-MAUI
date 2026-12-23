@@ -231,7 +231,7 @@ await using (SxmTransaction ctx = new SxmTransaction())
 		.ToListAsync();
 
 	// Project to single property
-	List<string> emailList = await customers
+	List<string?> emailList = await customers
 		.Select(c => c.Email)
 		.ToListAsync();
 }
@@ -249,7 +249,7 @@ await using (SxmTransaction ctx = new SxmTransaction())
 	int pageSize = 20;
 	int pageNumber = 2; // zero-based
 
-	// Get page 2 (rows 21-40)
+	// Get page 2 (rows 41-60)
 	List<Customer> page = await customers
 		.OrderBy(c => c.Name)
 		.Skip(pageNumber * pageSize)
@@ -281,7 +281,7 @@ SQLiteXM provides async extension methods for materializing query results. All o
 | `MinAsync()` | `Task<TResult?>` | Returns the minimum value. ⚠️ Not reliable on a `decimal` column |
 | `MaxAsync()` | `Task<TResult?>` | Returns the maximum value. ⚠️ Not reliable on a `decimal` column |
 | `SumAsync()` | `Task<TResult>` | Returns the sum of values |
-| `AverageAsync()` | `Task<TResult>` | Returns the average of values |
+| `AverageAsync()` | `Task<TResult>` | Returns the average of values. ⚠️ For an `int` or `long` column, cast first: `AverageAsync(c => (double)c.Age)` |
 | `ContainsAsync()` | `Task<bool>` | Returns true if the given item exists |
 | `ToDictionaryAsync()` | `Task<Dictionary<TKey, T>>` | Materializes to a dictionary. ⚠️ Throws if the key column holds duplicate values |
 
@@ -752,7 +752,7 @@ await using (SxmTransaction ctx = new SxmTransaction())
 	// 2. Entity DML: Create a reward for each customer
 	foreach (long customerId in highValueCustomerIds)
 	{
-		Customer customer = await customers
+		Customer? customer = await customers
 			.FirstOrDefaultAsync(c => c.id == customerId);
 
 		if (customer != null)
@@ -929,8 +929,8 @@ Not every failure arrives as the same exception type, so a single `catch` is rar
 |---|---|
 | `InvalidOperationException` | `FirstAsync` found no rows, or `SingleAsync` found zero or multiple rows |
 | `NotSupportedException` | The expression could not be translated into SQL |
-| `SxmException` | SQLiteXM could not complete the operation. Branch on `ErrorCode` |
-| `SqliteException` | A constraint violation, such as a foreign-key or unique conflict |
+| `SxmException` | One of SQLiteXM's own operations failed, such as opening the transaction, `SaveAsync()`, `DeleteAsync()` or `RunStatementAsync(...)`. Branch on `ErrorCode`. A LINQ query that fails to run is not reported this way |
+| `SqliteException` | SQLite itself reported an error: a LINQ query or bulk update/delete that failed to run, a constraint violation such as a foreign-key or unique conflict, or a busy or locked database |
 
 Order the `catch` arms from most specific to least specific:
 
@@ -957,12 +957,13 @@ catch (InvalidOperationException ex)
 }
 catch (SxmException ex) when (ex.ErrorCode == SxmDefines.SxmErrorCode.QueryFailure)
 {
-	// The query itself failed to execute
-	Console.WriteLine($"Query failed: {ex.Message}");
+	// SaveAsync could not run its statement. A LINQ query that fails to run
+	// does not arrive here; it arrives as SqliteException (last arm below)
+	Console.WriteLine($"Save failed: {ex.Message}");
 }
 catch (SxmException ex) when (ex.ErrorCode == SxmDefines.SxmErrorCode.DataConversionFailure)
 {
-	// A stored value did not match the entity property type,
+	// SaveAsync could not convert a value between the entity property and its stored form,
 	// which usually means the entity and the stored schema have diverged
 	Console.WriteLine($"Conversion failed: {ex.Message}");
 }
@@ -973,17 +974,18 @@ catch (SxmException ex)
 }
 catch (SqliteException ex)
 {
-	// Constraint violations surface as SqliteException, not SxmException
-	Console.WriteLine($"Constraint violation: {ex.Message}");
+	// Errors reported by SQLite itself arrive as SqliteException, not SxmException:
+	// a LINQ query that failed to run, or a constraint violation during SaveAsync
+	Console.WriteLine($"SQLite error: {ex.Message}");
 }
 ```
 
 > 💡 `MappingFailure` is also possible when an entity, column, or association cannot be mapped — most often with `LoadWith`. For the complete list of error codes and which APIs raise them, see: ➡️ [Error Handling](./error-handling.md).
 
-When an exception occurs inside an `SxmTransaction`:
+When a SQLiteXM operation fails or is cancelled inside an `SxmTransaction`:
 
 1. The transaction is marked as **faulted**
-2. Subsequent write operations are silently skipped
+2. Subsequent SQL statements are silently skipped
 3. The transaction automatically **rolls back** when disposed
 
 For more details on error handling, see the "Error Handling and Rollback" section in ➡️ [Working with Data](./working-with-data.md).
@@ -1138,7 +1140,7 @@ All materialization methods are async and must be awaited:
 | `AnyAsync()` | `Task<bool>` | Check if any rows exist |
 | `AllAsync()` | `Task<bool>` | Check if all rows match predicate |
 | `SumAsync()` | `Task<TResult>` | Sum a numeric column |
-| `AverageAsync()` | `Task<TResult>` | Average a numeric column |
+| `AverageAsync()` | `Task<TResult>` | Average a numeric column. ⚠️ For an `int` or `long` column, cast first: `AverageAsync(c => (double)c.Age)` |
 | `MinAsync()` | `Task<TResult?>` | Minimum value. ⚠️ Not reliable on a `decimal` column |
 | `MaxAsync()` | `Task<TResult?>` | Maximum value. ⚠️ Not reliable on a `decimal` column |
 | `ContainsAsync()` | `Task<bool>` | Check whether a given item exists |

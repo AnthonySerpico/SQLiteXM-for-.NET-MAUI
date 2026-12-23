@@ -2,7 +2,7 @@
 
 SQLiteXM provides **optional** lifecycle hooks to manage database operations when your MAUI application is suspended or resumed. These hooks provide extra protection during app backgrounding, particularly useful for mobile applications.
 
-> 💡 **This feature is completely optional.** SQLiteXM works perfectly fine without lifecycle integration. SQLite's built-in Write-Ahead Logging (WAL) and atomic commits already provide crash resistance. Lifecycle hooks add a best-effort cleanup layer for apps that want extra protection during suspension.
+> 💡 **This feature is completely optional.** SQLiteXM works perfectly fine without lifecycle integration. SQLite's built-in Write-Ahead Logging (WAL) and atomic commits already provide crash resistance. Lifecycle hooks add a best-effort layer for apps that want extra protection during suspension: SQLiteXM stops accepting new database work and pauses briefly so that operations already running have time to finish.
 
 ---
 
@@ -52,7 +52,7 @@ SQLiteXM's lifecycle manager provides **best-effort protection** during app susp
 
 > ⚠️ **Important**: This is not a guarantee. The OS can still terminate your app mid-operation, but this feature reduces the likelihood by using the available suspension time productively.
 
-> 💡 **Defense in Depth**: SQLite's WAL already handles crashes gracefully. Lifecycle hooks add an extra layer by attempting orderly cleanup before the OS terminates the app.
+> 💡 **Defense in Depth**: SQLite's WAL already handles crashes gracefully. Lifecycle hooks add an extra layer by refusing new connections and pausing for a grace period, so that operations already running have time to finish before the OS suspends or terminates the app. Nothing is closed, flushed or checkpointed.
 
 ---
 
@@ -89,9 +89,9 @@ namespace MauiApp1
 }
 ```
 
-> 💡 **That's it!** These two optional lines provide best-effort cleanup during app backgrounding.
+> 💡 **That's it!** These two optional lines give running database operations a best-effort chance to finish when the app is backgrounded.
 
-> 💡 **Call SxmLifecycleManager.OnSleep() last.** OnSleep() is synchronous and may block the calling thread for up to SuspendGracePeriod while existing database operations are given an opportunity to complete.
+> 💡 **Call SxmLifecycleManager.OnSleep() last.** OnSleep() is synchronous and blocks the calling thread for the full SuspendGracePeriod, even when no database operation is running, so that existing database operations have an opportunity to complete.
 
 > 💡 **For Windows-only apps**, you can omit these hooks entirely. SQLite's built-in crash recovery is typically sufficient for desktop scenarios.
 
@@ -126,7 +126,8 @@ SQLiteXM remains in backgrounded state
 
 **During the grace period:**
 - ✅ Existing operations complete normally (best effort)
-- ❌ New database operations throw `SxmException` with error code `ConnectionBlockedBackgrounded`
+- ✅ Operations on an `SxmTransaction` that is already open are not blocked and can continue
+- ❌ Operations that need a new connection throw `SxmException` with error code `ConnectionBlockedBackgrounded`: standalone `SaveAsync()` and `DeleteAsync()`, `SxmSql` calls, and `new SxmTransaction()`
 
 **After the grace period:**
 - OnSleep() returns. SQLiteXM remains in its backgrounded state.
@@ -236,10 +237,10 @@ public static TimeSpan SuspendGracePeriod { get; set; }
 
 **Usage:**
 ```csharp
-// Set grace period to 3 seconds (faster suspension, less cleanup time)
+// Set grace period to 3 seconds (faster suspension, less time for running operations to finish)
 SxmLifecycleManager.SuspendGracePeriod = TimeSpan.FromSeconds(3);
 
-// Set grace period to 8 seconds (more cleanup time, slower suspension)
+// Set grace period to 8 seconds (more time for running operations to finish, slower suspension)
 SxmLifecycleManager.SuspendGracePeriod = TimeSpan.FromSeconds(8);
 ```
 
@@ -248,7 +249,7 @@ SxmLifecycleManager.SuspendGracePeriod = TimeSpan.FromSeconds(8);
 | Grace Period | Use Case |
 |---|---|
 | **1-3 seconds** | Fast operations only; quicker app backgrounding |
-| **5 seconds (default)** | General-purpose mobile apps; balances cleanup time and responsiveness |
+| **5 seconds (default)** | General-purpose mobile apps; balances time for running operations to finish against responsiveness |
 | **Custom** | Applications with a demonstrated need for a different trade-off |
 
 > 💡 **Tuning the grace period**: The default 5 seconds is a pragmatic balance for most mobile apps. Monitor your app's database operation patterns. If operations are frequently interrupted during suspension, increase the grace period. If app backgrounding feels sluggish, decrease it.
@@ -324,7 +325,7 @@ public async Task PerformLargeExportAsync()
 
 ### 1. Use Lifecycle Hooks for Mobile Apps
 
-For iOS and Android MAUI apps, implement lifecycle hooks to take advantage of best-effort cleanup:
+For iOS and Android MAUI apps, implement lifecycle hooks to give running database operations a best-effort chance to finish:
 
 ```csharp
 protected override void OnSleep()
@@ -408,7 +409,7 @@ Test your app's behavior during lifecycle transitions:
 
 ### 6. Understand the Limitations
 
-Lifecycle hooks provide **best-effort** cleanup, not guarantees:
+Lifecycle hooks provide **best-effort** protection, not guarantees:
 - The OS can still terminate your app mid-operation
 - Race conditions are still possible between gate checks and operation execution
 - SQLite's WAL already handles crashes; lifecycle hooks add an extra layer but aren't required
@@ -420,7 +421,7 @@ If your app works fine without lifecycle hooks, that's normal — SQLite is alre
 Never start database operations in `OnSleep()` — new connections are blocked:
 
 ```csharp
-protected override void OnSleep()
+protected override async void OnSleep()
 {
 	SxmLifecycleManager.OnSleep();
 
@@ -437,7 +438,7 @@ If you need to save state, do it **before** `OnSleep` is called, or queue it for
 
 ### Do I need lifecycle hooks for my app?
 
-**For mobile apps (iOS/Android)**: Recommended but optional. They provide best-effort cleanup during backgrounding.
+**For mobile apps (iOS/Android)**: Recommended but optional. They give running database operations a best-effort chance to finish during backgrounding.
 
 **For Windows apps**: Not necessary. SQLite's built-in crash recovery is sufficient for desktop scenarios.
 
@@ -447,7 +448,7 @@ Your app will work fine. SQLite's Write-Ahead Logging (WAL) already handles cras
 
 ### Can the OS still kill my app mid-operation?
 
-Yes. Lifecycle hooks reduce the likelihood by using the grace period for cleanup, but they can't prevent all interruptions. SQLite's WAL ensures the database remains consistent even if the app is terminated unexpectedly.
+Yes. Lifecycle hooks reduce the likelihood by giving running operations the grace period to finish, but they can't prevent all interruptions. SQLite's WAL ensures the database remains consistent even if the app is terminated unexpectedly.
 
 ### Why not make this automatic?
 
@@ -461,7 +462,7 @@ No. Lifecycle hooks only activate during app suspension/resume, which are infreq
 
 ## Troubleshooting
 
-### "Cannot create connection: application is backgrounded"
+### "Cannot create connection for '{database}': application is backgrounded."
 
 **Problem**: You see `SxmException` with `ConnectionBlockedBackgrounded` error code.
 

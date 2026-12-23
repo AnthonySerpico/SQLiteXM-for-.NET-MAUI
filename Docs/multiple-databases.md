@@ -144,24 +144,22 @@ SQLiteXM automatically creates or updates tables in the correct database based o
 
 ## Querying Multiple Databases
 
-When using `SxmTransaction`, specify the database you want to query when creating the transaction.
+When using `SxmTransaction`, specify the database you want to query when creating the transaction. Each transaction operates against the specified database.
 
 ```csharp
-await using SxmTransaction appTransaction = new SxmTransaction("MainDatabase");
+await using SxmTransaction appTransaction = new SxmTransaction("MainDatabase")
+{
+    List<User> users = await appTransaction
+        .GetTable<User>()
+        .ToListAsync();
+}
 
-await using SxmTransaction logTransaction = new SxmTransaction("Logging");
-```
-
-Each transaction operates against the specified database.
-
-```csharp
-List<User> users = await appTransaction
-    .GetTable<User>()
-    .ToListAsync();
-
-List<ApplicationLog> logs = await logTransaction
-    .GetTable<ApplicationLog>()
-    .ToListAsync();
+await using SxmTransaction logTransaction = new SxmTransaction("Logging")
+{
+    List<ApplicationLog> logs = await logTransaction
+        .GetTable<ApplicationLog>()
+        .ToListAsync();
+}
 ```
 
 ---
@@ -213,7 +211,7 @@ public class Customer : SxmEntity
     public string? Name { get; set; }
 }
 
-[Table(Database = "Logging")]
+[Table(Database = "Logging", IsColumnAttributeRequired = false)]
 public class ApplicationLog : SxmEntity
 {
     public string? Message { get; set; }

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using SQLiteXM;
+using System.Diagnostics.CodeAnalysis;
 
 namespace SQLiteXM.Tests;
 
@@ -277,6 +278,82 @@ public class BulkInsertTests : TestBase
         await ctx.GetTable<AllTypesEntity>().Where(e => e.id == entities[0].id || e.id == entities[1].id).DeleteAsync();
     }
 
+    // [RequiredNotNull] adds a "not null default ..." clause to the registered column definition.
+    // The value conversion for Guid and date/time types depends on the storage type alone, so the
+    // clause must not reach it.
+    [Theory]
+    [MemberData(nameof(AllApis))]
+    public async Task BulkInsert_RequiredNotNullOnGuidAndDateTimeColumns_ShouldRoundTripValues(Api api)
+    {
+        await SxmDatabase.RegisterEntitiesAsync(typeof(RequiredTypedColumnsEntity));
+
+        try
+        {
+            Guid guid = Guid.NewGuid();
+            Guid textGuid = Guid.NewGuid();
+            DateTime moment = new DateTime(2024, 5, 17, 13, 45, 30, DateTimeKind.Utc);
+            DateTimeOffset offsetMoment = new DateTimeOffset(2024, 5, 17, 13, 45, 30, TimeSpan.Zero);
+            DateOnly date = new DateOnly(2024, 5, 17);
+            TimeSpan duration = new TimeSpan(1, 30, 15);
+            TimeOnly time = new TimeOnly(13, 45, 30);
+
+            RequiredTypedColumnsEntity Build(string name) => new RequiredTypedColumnsEntity
+            {
+                Name = name,
+                GuidValue = guid,
+                DateTimeValue = moment,
+                DateTimeOffsetValue = offsetMoment,
+                DateOnlyValue = date,
+                TimeSpanValue = duration,
+                TimeOnlyValue = time,
+                TextDateTimeValue = moment,
+                TextGuidValue = textGuid
+            };
+
+            // The same values saved through SaveAsync are the reference for what bulk insert must store.
+            RequiredTypedColumnsEntity savedEntity = Build("save-required");
+            await savedEntity.SaveAsync();
+
+            List<RequiredTypedColumnsEntity> entities = new List<RequiredTypedColumnsEntity> { Build("bulk-required") };
+
+            int inserted = await BulkInsertViaAsync(api, entities);
+
+            inserted.Should().Be(1);
+            entities[0].id.Should().BeGreaterThan(0);
+
+            RequiredTypedColumnsEntity? stored;
+            RequiredTypedColumnsEntity? reference;
+            await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+            {
+                long bulkId = entities[0].id;
+                long savedId = savedEntity.id;
+                stored = ctx.GetTable<RequiredTypedColumnsEntity>().FirstOrDefault(e => e.id == bulkId);
+                reference = ctx.GetTable<RequiredTypedColumnsEntity>().FirstOrDefault(e => e.id == savedId);
+            }
+
+            stored.Should().NotBeNull();
+            reference.Should().NotBeNull();
+            stored!.Name.Should().Be("bulk-required");
+            stored.GuidValue.Should().Be(guid);
+            stored.DateTimeValue.Should().Be(moment);
+            stored.DateTimeOffsetValue.Should().Be(offsetMoment);
+            stored.DateOnlyValue.Should().Be(date);
+            stored.TimeSpanValue.Should().Be(duration);
+            stored.TimeOnlyValue.Should().Be(time);
+            stored.TextGuidValue.Should().Be(textGuid);
+
+            // A text-stored UTC DateTime is read back through LINQ as local time, so compare the instant,
+            // and confirm bulk insert stored exactly what SaveAsync stores.
+            stored.TextDateTimeValue.ToUniversalTime().Should().Be(moment);
+            stored.TextDateTimeValue.Should().Be(reference!.TextDateTimeValue);
+        }
+        finally
+        {
+            await DropTableDirectlyAsync(nameof(RequiredTypedColumnsEntity));
+            ResetSchemaRegistrationFor(typeof(RequiredTypedColumnsEntity));
+        }
+    }
+
     // ------------------------------------------------------------------
     // Validation - verified for each entry point
     // ------------------------------------------------------------------
@@ -408,6 +485,62 @@ public class BulkInsertTests : TestBase
     // ------------------------------------------------------------------
     // SxmTransaction.BulkInsertAsync - context transaction semantics
     // ------------------------------------------------------------------
+
+    public enum ValidationFailure { NullList, NullEntity, ExistingId, InvalidBatchSize, DifferentRuntimeType }
+
+    [Theory]
+    [InlineData(ValidationFailure.NullList)]
+    [InlineData(ValidationFailure.NullEntity)]
+    [InlineData(ValidationFailure.ExistingId)]
+    [InlineData(ValidationFailure.InvalidBatchSize)]
+    [InlineData(ValidationFailure.DifferentRuntimeType)]
+    public async Task SxmTransaction_BulkInsert_ValidationFailure_ShouldFaultTransactionAndRollBackPriorWork(ValidationFailure failure)
+    {
+        string prefix = NewPrefix();
+        List<SimpleEntity> prior = BuildEntities(prefix + "_prior", 2);
+        List<SimpleEntity> subsequent = BuildEntities(prefix + "_subsequent", 1);
+
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            (await ctx.BulkInsertAsync(prior)).Should().Be(2);
+            ctx.IsFaulted.Should().BeFalse();
+
+            Func<Task> act;
+            Type exceptionType;
+            switch (failure)
+            {
+                case ValidationFailure.NullList:
+                    act = () => ctx.BulkInsertAsync<SimpleEntity>(null!);
+                    exceptionType = typeof(ArgumentNullException);
+                    break;
+                case ValidationFailure.NullEntity:
+                    act = () => ctx.BulkInsertAsync(new List<SimpleEntity> { null! });
+                    exceptionType = typeof(ArgumentException);
+                    break;
+                case ValidationFailure.ExistingId:
+                    act = () => ctx.BulkInsertAsync(new List<SimpleEntity> { new SimpleEntity { id = 12345 } });
+                    exceptionType = typeof(InvalidOperationException);
+                    break;
+                case ValidationFailure.InvalidBatchSize:
+                    act = () => ctx.BulkInsertAsync(BuildEntities(prefix + "_invalid", 1), statementCount: 0);
+                    exceptionType = typeof(ArgumentOutOfRangeException);
+                    break;
+                case ValidationFailure.DifferentRuntimeType:
+                    act = () => ctx.BulkInsertAsync(new List<SxmEntity> { new SimpleEntity() });
+                    exceptionType = typeof(ArgumentException);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(failure));
+            }
+
+            await Assert.ThrowsAsync(exceptionType, act);
+            ctx.IsFaulted.Should().BeTrue("validation failures must fault the transaction");
+            (await ctx.BulkInsertAsync(subsequent)).Should().Be(0, "writes after a failure are skipped");
+            subsequent.Should().OnlyContain(entity => entity.id == 0);
+        }
+
+        (await GetByPrefixAsync(prefix)).Should().BeEmpty("disposing a faulted transaction rolls back earlier writes");
+    }
 
     [Fact]
     public async Task SxmTransaction_BulkInsert_ShouldAutoCommitOnDispose()
@@ -721,4 +854,41 @@ public class BulkInsertTests : TestBase
 
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
+}
+
+/// <summary>
+/// Entity with [RequiredNotNull] on every type whose stored value depends on the column's storage type.
+/// Registered only by the test that uses it.
+/// </summary>
+[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)]
+[Table(IsColumnAttributeRequired = false)]
+public class RequiredTypedColumnsEntity : SxmEntity
+{
+    public string? Name { get; set; }
+
+    [RequiredNotNull("")]
+    public Guid GuidValue { get; set; }
+
+    [RequiredNotNull(0)]
+    public DateTime DateTimeValue { get; set; }
+
+    [RequiredNotNull(0)]
+    public DateTimeOffset DateTimeOffsetValue { get; set; }
+
+    [RequiredNotNull(0)]
+    public DateOnly DateOnlyValue { get; set; }
+
+    [RequiredNotNull(0)]
+    public TimeSpan TimeSpanValue { get; set; }
+
+    [RequiredNotNull(0)]
+    public TimeOnly TimeOnlyValue { get; set; }
+
+    [Column(DataType = SQLiteXM.DataType.Text)]
+    [RequiredNotNull("0001-01-01T00:00:00.0000000")]
+    public DateTime TextDateTimeValue { get; set; }
+
+    [Column(DataType = SQLiteXM.DataType.Text)]
+    [RequiredNotNull("00000000-0000-0000-0000-000000000000")]
+    public Guid TextGuidValue { get; set; }
 }
