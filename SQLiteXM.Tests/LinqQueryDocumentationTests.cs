@@ -1097,6 +1097,39 @@ public class LinqQueryDocumentationTests : TestBase
         }
     }
 
+    [Fact]
+    public async Task SelectorFreeMinAndMax_ShouldReturnValuesOrNullForEmptyNullableProjections()
+    {
+        await CreateTestCustomersAsync();
+
+        await using (SxmTransaction ctx = new SxmTransaction(TestDatabaseName))
+        {
+            SxmTable<Customer> customers = ctx.GetTable<Customer>();
+            IQueryable<int> ages = customers.Select(c => c.Age);
+            IQueryable<string?> names = customers.Select(c => c.Name);
+            IQueryable<string?> noNames = customers.Where(c => c.Age < 0).Select(c => c.Name);
+            IQueryable<int?> noAges = customers.Where(c => c.Age < 0).Select(c => (int?)c.Age);
+
+            int minAge = await SxmLinqExtensions.MinAsync(ages);
+            int maxAge = await SxmLinqExtensions.MaxAsync(ages);
+            string? minName = await SxmLinqExtensions.MinAsync(names);
+            string? maxName = await SxmLinqExtensions.MaxAsync(names);
+            string? emptyMinName = await SxmLinqExtensions.MinAsync(noNames);
+            string? emptyMaxName = await SxmLinqExtensions.MaxAsync(noNames);
+            int? emptyMinAge = await SxmLinqExtensions.MinAsync(noAges);
+            int? emptyMaxAge = await SxmLinqExtensions.MaxAsync(noAges);
+
+            minAge.Should().Be(36);
+            maxAge.Should().Be(101);
+            minName.Should().Be("Ada Lovelace");
+            maxName.Should().Be("Margaret Hamilton");
+            emptyMinName.Should().BeNull();
+            emptyMaxName.Should().BeNull();
+            emptyMinAge.Should().BeNull();
+            emptyMaxAge.Should().BeNull();
+        }
+    }
+
     #endregion
 
     #region Grouping and Aggregation

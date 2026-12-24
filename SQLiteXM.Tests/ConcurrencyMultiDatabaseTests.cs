@@ -50,8 +50,9 @@ public class ConcurrencyMultiDatabaseTests : IDisposable
         try
         {
             SxmDatabase.ResetForTestingAsync().GetAwaiter().GetResult();
-            SxmDatabaseOptions initOptions = TestBase.CreateTestOptions(Path.Combine(TestBase.TestRootFolder, "test_database"));
-            string testStatementsPath = Path.Combine(initOptions.DatabaseFolderOverride, "statements.json");
+            string testDatabaseFolder = Path.Combine(TestBase.TestRootFolder, "test_database");
+            SxmDatabaseOptions initOptions = TestBase.CreateTestOptions(testDatabaseFolder);
+            string testStatementsPath = Path.Combine(testDatabaseFolder, "statements.json");
             using FileStream stream = File.OpenRead(testStatementsPath);
             SxmDatabase.InitializeAsync(stream, initOptions).GetAwaiter().GetResult();
 

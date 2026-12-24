@@ -300,7 +300,7 @@ Benchmark results are environment-dependent and are provided as indicative resul
 | Test  | Count | Focus |
 |------------|------:|------------|
 | `AdvancedLinqTests` | 12 | GroupBy, joins, set operations, deferred execution, projections |
-| `BulkInsertTests` | 73 | Three bulk-insert entry points (`SxmSql`, `SxmTransaction`, LINQ extension) across shared behavior theories plus per-API transaction semantics, including `[RequiredNotNull]` on `Guid` and date/time columns |
+| `BulkInsertTests` | 78 | Three bulk-insert entry points (`SxmSql`, `SxmTransaction`, LINQ extension) across shared behavior theories plus per-API transaction semantics, including `[RequiredNotNull]` on `Guid` and date/time columns |
 | `BulkLinqOperationsTests` | 12 | LINQ bulk update/delete, predicates, transaction scoping, chaining |
 | `ColumnRenameTests` | 10 | `[Rename]` processing, multi-step rename chains, data preservation |
 | `ConcurrencyTests` | 13 |  Concurrent entity and data access scenarios, including parallel transactions started after an earlier transaction in the same method has ended |

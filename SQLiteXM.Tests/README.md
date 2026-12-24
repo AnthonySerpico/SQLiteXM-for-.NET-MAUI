@@ -71,7 +71,7 @@ Auto-generated schema-scale fixtures: 75 entities (`BenchEntity01`-`BenchEntity7
 | Test class | Tests | Collection | Focus |
 |------------|------:|------------|-------|
 | `AdvancedLinqTests` | 12 | Sequential | GroupBy, joins, set operations, deferred execution, projections |
-| `BulkInsertTests` | 73 | Sequential | Three bulk-insert entry points (`SxmSql`, `SxmTransaction`, LINQ extension) across shared behavior theories plus per-API transaction semantics, including `[RequiredNotNull]` on `Guid` and date/time columns |
+| `BulkInsertTests` | 78 | Sequential | Three bulk-insert entry points (`SxmSql`, `SxmTransaction`, LINQ extension) across shared behavior theories plus per-API transaction semantics, including `[RequiredNotNull]` on `Guid` and date/time columns |
 | `BulkLinqOperationsTests` | 12 | Sequential | LINQ bulk update/delete, predicates, transaction scoping, chaining |
 | `ColumnRenameTests` | 10 | Sequential | `[Rename]` processing, multi-step rename chains, data preservation |
 | `ConcurrencyTests` | 13 | Concurrency (custom collection orderer) | Concurrent entity and data access scenarios, including parallel transactions started after an earlier transaction in the same method has ended |

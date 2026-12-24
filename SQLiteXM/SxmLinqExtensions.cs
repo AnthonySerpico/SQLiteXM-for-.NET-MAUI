@@ -1559,8 +1559,8 @@ namespace SQLiteXM
         /// <typeparam name="T">Element type.</typeparam>
         /// <param name="query">The sequence to determine the minimum value of.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>A task that returns the minimum value in the sequence.</returns>
-        public static Task<T> MinAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
+        /// <returns>A task that returns the minimum value, or <c>null</c> when a nullable or reference sequence has no non-null values.</returns>
+        public static Task<T?> MinAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.MinAsync(query, cancellationToken);
@@ -1573,8 +1573,8 @@ namespace SQLiteXM
         /// <typeparam name="T">Element type.</typeparam>
         /// <param name="query">The sequence to determine the maximum value of.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
-        /// <returns>A task that returns the maximum value in the sequence.</returns>
-        public static Task<T> MaxAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
+        /// <returns>A task that returns the maximum value, or <c>null</c> when a nullable or reference sequence has no non-null values.</returns>
+        public static Task<T?> MaxAsync<T>(this IQueryable<T> query, CancellationToken cancellationToken = default)
         {
             if (query == null) throw new ArgumentNullException(nameof(query));
             return LinqToDB.Async.AsyncExtensions.MaxAsync(query, cancellationToken);
