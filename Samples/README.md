@@ -14,12 +14,13 @@ This directory contains three sample applications demonstrating different aspect
 This demo runs completely self-contained. Simply extract the ZIP file on Windows and run `QueryGalleryDemo.exe`.
 
 **What it demonstrates:**
-- 127 working query examples across 13 categories
+- 129 working query examples across 14 categories
 - Basic queries (SELECT, WHERE, ORDER BY, LIKE)
 - Joins and table relationships (INNER, LEFT JOIN)
 - Eager loading of related entities with `LoadWith` (single, multiple, chained and nested paths)
 - Aggregations (COUNT, SUM, AVG, GROUP BY)
 - Advanced LINQ (pagination, complex sorting, compound filters)
+- Selector-Free LINQ (async aggregates, streaming, and 64-bit counts)
 - Many-to-many relationships via junction tables
 - Transaction patterns (commit, rollback, atomic operations)
 - Data modification (INSERT, UPDATE, DELETE, bulk operations)
@@ -116,7 +117,7 @@ This demo runs completely self-contained. Simply extract the ZIP file on Windows
 1. **Download:** [QueryGalleryDemo_Windows.zip](https://querygallerydemo.s3.us-east-1.amazonaws.com/QueryGalleryDemo_Windows.zip)
 2. **Extract** the ZIP to any folder
 3. **Run** `QueryGalleryDemo.exe` - the demo runs completely self-contained on Windows 10+
-4. Browse 127 query examples with live execution and performance metrics
+4. Browse 129 query examples with live execution and performance metrics
 
 ### Option 2: Build from Source (All Samples)
 

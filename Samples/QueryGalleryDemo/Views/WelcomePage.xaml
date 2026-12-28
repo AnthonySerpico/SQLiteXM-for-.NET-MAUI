@@ -70,7 +70,7 @@
 
                     <Label Grid.Column="0" TextType="Html">
                         <Label.Text>
-                            <![CDATA[• Basic Queries<br/>• Relationship Queries (Joins)<br/>• Aggregations (COUNT, SUM, GROUP BY)<br/>• Benchmarks (Head-to-head timings: transactions, indexing, paging, etc.)<br/>• Raw SQL Examples<br/>• Performance Demos]]>
+                            <![CDATA[• Basic Queries<br/>• Relationship Queries (Joins)<br/>• Aggregations (COUNT, SUM, GROUP BY)<br/>• Benchmarks (Head-to-head timings: transactions, indexing, paging, etc.)<br/>• Raw SQL Examples<br/>• Performance Demos<br/>• Selector-Free LINQ]]>
                         </Label.Text>
                     </Label>
 

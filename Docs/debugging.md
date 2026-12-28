@@ -104,7 +104,7 @@ Load*; the symbol server checkbox and cache directory are on *Search Locations*.
 
 ---
 
-## Fallback: load the symbols manually
+## Manual Fallback: load the symbols manually
 
 If the symbol server will not cooperate, you can bypass it entirely by manually 
 downloading the PDB and placing it where the debugger will find it.
@@ -152,12 +152,13 @@ This will download the symbol package, and copy it to your application's output 
 ## Platform support
 
 Symbol server downloads are a Visual Studio debugger feature and are most reliable when
-debugging the **Windows** target of a .NET MAUI app.
+debugging the **Windows** target of a .NET MAUI app. Visual Studio can usually download 
+the debugging information automatically when debugging the **Windows** target of a .NET MAUI app.
 
-When debugging on **Android** or **iOS**, the PDB generally needs to be deployed alongside the
-assembly, and on-demand symbol server retrieval may not apply. If you need to step into
-SQLiteXM on a mobile target, prefer the manual fallback above, or reference the SQLiteXM
-project directly while investigating.
+For **Android** or **iOS**, Visual Studio may not download the debugging information automatically. 
+As an alternative, try the manual steps above to download SQLiteXM’s debugging information and copy 
+it into your app’s build folder. If the debugger still cannot step into SQLiteXM, reference the 
+SQLiteXM project directly in your app instead; this lets you debug its source as part of your app.
 
 ---
 

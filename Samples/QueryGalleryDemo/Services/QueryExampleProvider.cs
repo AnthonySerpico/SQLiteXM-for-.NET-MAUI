@@ -16,6 +16,7 @@ public static class QueryExampleProvider
         examples.AddRange(GetRelationshipQueryExamples());
         examples.AddRange(GetAggregationQueryExamples());
         examples.AddRange(GetAdvancedLinqExamples());
+        examples.AddRange(GetSelectorFreeLinqExamples());
         examples.AddRange(GetRawSqlExamples());
         examples.AddRange(GetPerformanceExamples());
         examples.AddRange(GetManyToManyExamples());
@@ -37,6 +38,7 @@ public static class QueryExampleProvider
             QueryCategory.Relationships => GetRelationshipQueryExamples(),
             QueryCategory.Aggregations => GetAggregationQueryExamples(),
             QueryCategory.AdvancedLinq => GetAdvancedLinqExamples(),
+            QueryCategory.SelectorFreeLinq => GetSelectorFreeLinqExamples(),
             QueryCategory.RawSql => GetRawSqlExamples(),
             QueryCategory.Performance => GetPerformanceExamples(),
             QueryCategory.ManyToMany => GetManyToManyExamples(),
@@ -81,6 +83,15 @@ public static class QueryExampleProvider
     {
         return QueryGalleryDemo.Examples.Generated.GeneratedQueryExamples.All
             .Where(e => e.Category == QueryCategory.AdvancedLinq)
+            .OrderBy(e => NaturalOrderKey(e.Id))
+            .ToList();
+    }
+
+
+    private static List<QueryExample> GetSelectorFreeLinqExamples()
+    {
+        return QueryGalleryDemo.Examples.Generated.GeneratedQueryExamples.All
+            .Where(e => e.Category == QueryCategory.SelectorFreeLinq)
             .OrderBy(e => NaturalOrderKey(e.Id))
             .ToList();
     }

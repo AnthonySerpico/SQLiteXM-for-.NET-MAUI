@@ -9,6 +9,7 @@ public enum QueryCategory
     Relationships,
     Aggregations,
     AdvancedLinq,
+    SelectorFreeLinq,
     RawSql,
     Performance,
     ManyToMany,

@@ -139,8 +139,33 @@
                     </VerticalStackLayout>
                 </Frame>
 
-                <!-- Raw SQL -->
+                <!-- Selector-Free LINQ -->
                 <Frame Grid.Row="2" Grid.Column="0" 
+                       Padding="0"
+                       BorderColor="{StaticResource Primary}"
+                       BackgroundColor="Transparent">
+                    <Frame.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding NavigateToCategoryCommand}"
+                                            CommandParameter="SelectorFreeLinq"/>
+                    </Frame.GestureRecognizers>
+                    <VerticalStackLayout Padding="20" Spacing="10">
+                        <Label Text="🧮"
+                               FontSize="40"
+                               HorizontalOptions="Center"/>
+                        <Label Text="Selector-Free LINQ"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               HorizontalOptions="Center"/>
+                        <Label Text="Async aggregates and streaming"
+                               FontSize="12"
+                               TextColor="{StaticResource Gray600}"
+                               HorizontalOptions="Center"
+                               HorizontalTextAlignment="Center"/>
+                    </VerticalStackLayout>
+                </Frame>
+
+                <!-- Raw SQL -->
+                <Frame Grid.Row="2" Grid.Column="1" 
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -165,7 +190,7 @@
                 </Frame>
 
                 <!-- Performance -->
-                <Frame Grid.Row="2" Grid.Column="1" 
+                <Frame Grid.Row="3" Grid.Column="0" 
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -190,7 +215,7 @@
                 </Frame>
 
                 <!-- Many-to-Many -->
-                <Frame Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="1"
+                <Frame Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="1"
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -215,7 +240,7 @@
                 </Frame>
 
                 <!-- Benchmarks -->
-                <Frame Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="1"
+                <Frame Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="1"
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -240,7 +265,7 @@
                 </Frame>
 
                 <!-- Transactions -->
-                <Frame Grid.Row="4" Grid.Column="0" 
+                <Frame Grid.Row="4" Grid.Column="1" 
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -265,7 +290,7 @@
                 </Frame>
 
                 <!-- Parameterized Queries -->
-                <Frame Grid.Row="4" Grid.Column="1" 
+                <Frame Grid.Row="5" Grid.Column="0" 
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -290,7 +315,7 @@
                 </Frame>
 
                 <!-- Data Modification -->
-                <Frame Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="1"
+                <Frame Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="1"
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -315,7 +340,7 @@
                 </Frame>
 
                 <!-- Mixed SxmTransaction -->
-                <Frame Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="1"
+                <Frame Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="1"
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">
@@ -340,7 +365,7 @@
                 </Frame>
 
                 <!-- LoadWith (Eager Loading) -->
-                <Frame Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="1"
+                <Frame Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="1"
                        Padding="0"
                        BorderColor="{StaticResource Primary}"
                        BackgroundColor="Transparent">

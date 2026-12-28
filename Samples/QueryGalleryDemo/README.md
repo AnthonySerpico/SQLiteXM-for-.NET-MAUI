@@ -11,7 +11,7 @@ Download the **[Query Gallery Demo](https://apps.microsoft.com/detail/9N1BB3HBTX
 ## 📋 Overview
 
 QueryGalleryDemo is an advanced sample application that showcases the full range of SQLiteXM's
-query capabilities through a categorized gallery of **127 working examples**. The app demonstrates:
+query capabilities through a categorized gallery of **129 working examples**. The app demonstrates:
 
 - **Chinook-style Schema**: ~25,000 records across 11 related tables (Artists, Albums, Tracks, Genres, Playlists, Customers, Invoices, etc.)
 - **LINQ Query Provider**: Type-safe, composable queries with full IntelliSense support
@@ -75,7 +75,7 @@ The Chinook-style schema is seeded with the following volumes:
 ```
 WelcomePage (entity registration + seeding progress)
 	↓
-QueryMenuPage (13 category cards)
+QueryMenuPage (14 category cards)
 	↓
 QueryCategoryPage (list of examples in the selected category)
 	↓
@@ -94,13 +94,14 @@ QueryExecutionPage (code + explanation + results + metrics)
 
 ```
 QueryGalleryDemo/
-├── Examples/                        # 112 attribute-declared, self-executing examples
+├── Examples/                        # 114 attribute-declared, self-executing examples
 │   ├── QueryExampleAttribute.cs    # [QueryExample] metadata + IQueryExampleRunner
 │   ├── Basic/BasicExamples.cs                      (10)
 │   ├── Relationships/RelationshipsExamples.cs       (8)
 │   ├── LoadWith/LoadWithExamples.cs                (15)
 │   ├── Aggregations/AggregationsExamples.cs        (10)
 │   ├── AdvancedLinq/AdvancedLinqExamples.cs        (11)
+│   ├── SelectorFreeLinq/SelectorFreeLinqExamples.cs (5)
 │   ├── Performance/PerformanceExamples.cs           (9)
 │   ├── ManyToMany/ManyToManyExamples.cs             (8)
 │   ├── Transactions/TransactionsExamples.cs         (6)
@@ -112,7 +113,7 @@ QueryGalleryDemo/
 │   ├── Artist.cs, Album.cs, Track.cs, Genre.cs, MediaType.cs
 │   ├── Playlist.cs, PlaylistTrack.cs               # Many-to-many junction
 │   ├── Customer.cs, Employee.cs, Invoice.cs, InvoiceLine.cs
-│   ├── QueryCategory.cs             # Enum of the 13 categories
+│   ├── QueryCategory.cs             # Enum of the 14 categories
 │   ├── QueryExample.cs              # Example metadata + QueryType enum
 │   └── QueryResult.cs               # Result wrapper model
 ├── Services/
@@ -136,7 +137,7 @@ QueryGalleryDemo/
 
 ## 🔍 Query Categories
 
-127 examples across 13 categories. Twelve categories are generated from `[QueryExample]` classes;
+129 examples across 14 categories. Thirteen categories are generated from `[QueryExample]` classes;
 the **Raw SQL** category is built at runtime in `QueryExampleProvider` from `SqlStatements.json`.
 
 | # | Category | Examples | Primary QueryType |
@@ -145,16 +146,17 @@ the **Raw SQL** category is built at runtime in `QueryExampleProvider` from `Sql
 | 2 | Relationships | 8 | Linq |
 | 3 | Aggregations | 10 | Linq |
 | 4 | Advanced LINQ | 11 | Linq |
-| 5 | Raw SQL | 15 | RawSql |
-| 6 | Performance | 9 | Linq |
-| 7 | Many-to-Many | 8 | Linq |
-| 8 | Transactions | 6 | Entity_DML / Mixed |
-| 9 | Parameterized Queries | 6 | Linq |
-| 10 | Data Modification | 8 | Entity_DML / Mixed |
-| 11 | Mixed Context | 10 | Mixed |
-| 12 | Benchmarks | 11 | Mixed |
-| 13 | LoadWith | 15 | Linq |
-| | **Total** | **127** | |
+| 5 | Selector-Free LINQ | 5 | Linq |
+| 6 | Raw SQL | 15 | RawSql |
+| 7 | Performance | 9 | Linq |
+| 8 | Many-to-Many | 8 | Linq |
+| 9 | Transactions | 6 | Entity_DML / Mixed |
+| 10 | Parameterized Queries | 6 | Linq |
+| 11 | Data Modification | 8 | Entity_DML / Mixed |
+| 12 | Mixed Context | 10 | Mixed |
+| 13 | Benchmarks | 11 | Mixed |
+| 14 | LoadWith | 15 | Linq |
+| | **Total** | **129** | |
 
 ### 1. Basic (10)
 Get All Artists · Get All Genres · Filter Tracks by Genre · Find Artist by Name · Get Tracks by
@@ -176,7 +178,11 @@ Paging with Skip/Take · Multiple ORDER BY · Complex WHERE with Multiple Condit
 operator) · Subquery with Count · HAVING Clause · Conditional Aggregates · Top N per Group · Date
 Range Queries · String Manipulation · UNION
 
-### 5. Raw SQL (15)
+### 5. Selector-Free LINQ (5)
+Selector-Free Average and Sum · Nullable Selector-Free Aggregates · Direct Selector Average Over Int
+and Long · Streaming Rows with AsAsyncEnumerable · ForEachAsync and LongCountAsync
+
+### 6. Raw SQL (15)
 Generated from the named statements in `Resources/Raw/SqlStatements.json`:
 GetAllArtistsRaw · GetTracksWithArtistAlbum · GetTopSellingTracks · GetCustomerPurchaseStats ·
 GetGenrePopularity · GetPlaylistDetails · GetArtistRevenue · GetExpensiveTracksByGenre ·

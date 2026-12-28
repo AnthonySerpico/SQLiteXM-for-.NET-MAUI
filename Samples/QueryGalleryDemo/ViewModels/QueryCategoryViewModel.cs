@@ -69,6 +69,7 @@ public partial class QueryCategoryViewModel : BaseViewModel
             QueryCategory.Relationships => "Relationship Queries",
             QueryCategory.Aggregations => "Aggregation Queries",
             QueryCategory.AdvancedLinq => "Advanced LINQ",
+            QueryCategory.SelectorFreeLinq => "Selector-Free LINQ",
             QueryCategory.RawSql => "Raw SQL Examples",
             QueryCategory.Performance => "Performance Demos",
             QueryCategory.ManyToMany => "Many-to-Many Queries",

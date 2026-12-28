@@ -53,12 +53,12 @@ See the **[Documentation Guide](https://github.com/AnthonySerpico/SQLiteXM-for-.
 
 ## 🎮 Try SQLiteXM with the Query Gallery Demo
 
-This Windows MAUI application showcases SQLiteXM through working query examples organized into 13 categories.
+This Windows MAUI application showcases SQLiteXM through working query examples organized into 14 categories.
 
 [![Get it from the Microsoft Store](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/images/GetFromMsft.png)](https://apps.microsoft.com/detail/9N1BB3HBTX2R)
 
 **Features:**
-- ✅ 125+ working query examples across 13 categories - LINQ, SQL, Bulk Insert, Benchmarks, and more.
+- ✅ 129 working query examples across 14 categories - LINQ, SQL, Bulk Insert, Benchmarks, and more.
 - ✅ Live code execution with performance metrics
 - ✅ Realistic music database (~25,000 records) 
 

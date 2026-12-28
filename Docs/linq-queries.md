@@ -14,6 +14,7 @@ SQLiteXM provides comprehensive LINQ support for querying and manipulating data.
 **Reading data**
 - [Basic LINQ Queries](#basic-linq-queries)
 - [Async Materialization Methods](#async-materialization-methods)
+- [Selector-Free and Streaming Async Operations](#selector-free-and-streaming-async-operations)
 - [Advanced LINQ Operations](#advanced-linq-operations)
 
 **Modifying data**
@@ -275,14 +276,16 @@ SQLiteXM provides async extension methods for materializing query results. All o
 | `SingleAsync()` | `Task<T>` | Returns the only row (throws if zero or multiple) |
 | `SingleOrDefaultAsync()` | `Task<T?>` | Returns the only row or null (throws if multiple) |
 | `CountAsync()` | `Task<int>` | Returns the count of matching rows |
-| `LongCountAsync()` | `Task<long>` | Returns the count as a long |
+| `LongCountAsync()` | `Task<long>` | Returns the count as a 64-bit integer. Supports an optional predicate |
 | `AnyAsync()` | `Task<bool>` | Returns true if any rows match |
 | `AllAsync()` | `Task<bool>` | Returns true if all rows match the predicate |
-| `MinAsync()` | `Task<TResult?>` | Returns the minimum value. ⚠️ Not reliable on a `decimal` column |
-| `MaxAsync()` | `Task<TResult?>` | Returns the maximum value. ⚠️ Not reliable on a `decimal` column |
-| `SumAsync()` | `Task<TResult>` | Returns the sum of values |
-| `AverageAsync()` | `Task<TResult>` | Returns the average of values. ⚠️ For an `int` or `long` column, cast first: `AverageAsync(c => (double)c.Age)` |
+| `MinAsync()` | `Task<TResult?>` | Returns the minimum value. It is also available selector-free on a projected `IQueryable<T>`. ⚠️ Not reliable on a `decimal` column |
+| `MaxAsync()` | `Task<TResult?>` | Returns the maximum value. It is also available selector-free on a projected `IQueryable<T>`. ⚠️ Not reliable on a `decimal` column |
+| `SumAsync()` | `Task<TResult>` | Returns the sum of values. It is also available selector-free on numeric projected `IQueryable<T>` sequences |
+| `AverageAsync()` | `Task<TResult>` | Returns the average of values. It is also available selector-free on projected numeric `IQueryable<T>` sequences and directly from `int` or `long` selectors |
 | `ContainsAsync()` | `Task<bool>` | Returns true if the given item exists |
+| `AsAsyncEnumerable()` | `IAsyncEnumerable<T>` | Streams matching rows without materializing the entire result to a collection |
+| `ForEachAsync()` | `Task` | Executes an action for each matching row |
 | `ToDictionaryAsync()` | `Task<Dictionary<TKey, T>>` | Materializes to a dictionary. ⚠️ Throws if the key column holds duplicate values |
 
 ### Examples
@@ -319,6 +322,120 @@ await using (SxmTransaction ctx = new SxmTransaction())
 ```
 
 > 💡 `ToDictionaryAsync` throws if the column you key on holds duplicate values, so key on something unique such as `id`.
+
+---
+
+## Selector-Free and Streaming Async Operations
+
+### Selector-Free Aggregations
+
+After projecting a query with `Select`, use `AverageAsync()`, `SumAsync()`, `MinAsync()`, or `MaxAsync()` without passing another selector:
+
+```csharp
+await using (SxmTransaction ctx = new SxmTransaction())
+{
+	SxmTable<Order> orders = ctx.GetTable<Order>();
+
+	IQueryable<decimal> amounts = orders.Select(o => o.Amount);
+
+	decimal total = await amounts.SumAsync();
+	decimal average = await amounts.AverageAsync();
+	decimal? minimum = await amounts.MinAsync();
+	decimal? maximum = await amounts.MaxAsync();
+}
+```
+
+These overloads support `int`, `long`, `float`, `double`, and `decimal`, including their nullable forms. Nullable sequences return `null` when there are no non-null values. For `int` and `long` columns, SQLiteXM also provides direct `AverageAsync` selector overloads:
+
+```csharp
+await using (SxmTransaction ctx = new SxmTransaction())
+{
+	SxmTable<Order> orders = ctx.GetTable<Order>();
+
+	// Direct overloads for int and long columns
+	double averageCustomerId = await orders.AverageAsync(o => o.CustomerId);
+
+	// Equivalent form after filtering or projecting
+	double? averageNullableAmount = await orders
+		.Where(o => o.Status == "Complete")
+		.Select(o => (double?)o.Amount)
+		.AverageAsync();
+}
+```
+
+The projected form is useful when you want a single aggregation step after `Where`, `Select`, or another query operator:
+
+```csharp
+IQueryable<long> customerIds = ctx.GetTable<Order>()
+	.Where(o => o.Status == "Complete")
+	.Select(o => o.CustomerId);
+
+long totalCustomerIds = await customerIds.SumAsync();
+```
+
+> ⚠️ `MinAsync` and `MaxAsync` are not reliable on a `decimal` column because SQLite may compare the stored decimal text as text. For decimal minimums and maximums, materialize the values and compare them in memory:
+>
+> ```csharp
+> List<decimal> amounts = await orders.Select(o => o.Amount).ToListAsync();
+> decimal minimum = amounts.Min();
+> decimal maximum = amounts.Max();
+> ```
+
+### Streaming Results
+
+Use `AsAsyncEnumerable()` to process rows as they arrive instead of first materializing the entire result into a list or array:
+
+```csharp
+await using (SxmTransaction ctx = new SxmTransaction())
+{
+	SxmTable<Customer> customers = ctx.GetTable<Customer>();
+
+	await foreach (Customer customer in customers
+		.Where(c => c.Name != null)
+		.AsAsyncEnumerable())
+	{
+		Console.WriteLine(customer.Name);
+	}
+}
+```
+
+Use `ForEachAsync` when you want to supply a synchronous action for each row:
+
+```csharp
+await using (SxmTransaction ctx = new SxmTransaction())
+{
+	SxmTable<Order> orders = ctx.GetTable<Order>();
+
+	await orders
+		.Where(o => o.Status == "Pending")
+		.ForEachAsync(o => Console.WriteLine(o.id));
+}
+```
+
+Both methods execute inside the active `SxmTransaction`. Pass a `CancellationToken` to `ForEachAsync` when the operation should support cancellation.
+
+### Predicate and Count Overloads
+
+`FirstAsync`, `FirstOrDefaultAsync`, `SingleAsync`, `SingleOrDefaultAsync`, `AnyAsync`, and `CountAsync` accept either a predicate or a previously filtered query:
+
+```csharp
+await using (SxmTransaction ctx = new SxmTransaction())
+{
+	SxmTable<Customer> customers = ctx.GetTable<Customer>();
+
+	Customer? ada = await customers.FirstOrDefaultAsync(c => c.Email == "ada@example.com");
+	bool hasCustomers = await customers.AnyAsync(c => c.Name != null);
+	int matchedCount = await customers.CountAsync(c => c.Name != null);
+}
+```
+
+`LongCountAsync` also has predicate overloads for `SxmTable<T>` and `IQueryable<T>`:
+
+```csharp
+long pendingCount = await orders.LongCountAsync(o => o.Status == "Pending");
+```
+
+An optional `CancellationToken` can be passed to these async methods.
 
 ---
 
@@ -1136,14 +1253,16 @@ All materialization methods are async and must be awaited:
 | Method | Return Type | Description |
 |--------|-------------|-------------|
 | `CountAsync()` | `Task<int>` | Count rows |
-| `LongCountAsync()` | `Task<long>` | Count rows (long) |
+| `LongCountAsync()` | `Task<long>` | Count rows as a 64-bit integer. Supports an optional predicate |
 | `AnyAsync()` | `Task<bool>` | Check if any rows exist |
 | `AllAsync()` | `Task<bool>` | Check if all rows match predicate |
-| `SumAsync()` | `Task<TResult>` | Sum a numeric column |
-| `AverageAsync()` | `Task<TResult>` | Average a numeric column. ⚠️ For an `int` or `long` column, cast first: `AverageAsync(c => (double)c.Age)` |
-| `MinAsync()` | `Task<TResult?>` | Minimum value. ⚠️ Not reliable on a `decimal` column |
-| `MaxAsync()` | `Task<TResult?>` | Maximum value. ⚠️ Not reliable on a `decimal` column |
+| `SumAsync()` | `Task<TResult>` | Sum a numeric column or a numeric projected `IQueryable<T>` sequence |
+| `AverageAsync()` | `Task<TResult>` | Average a numeric column or projected `IQueryable<T>` sequence; direct `int` and `long` overloads are available |
+| `MinAsync()` | `Task<TResult?>` | Minimum value, with selector-free support on a projected `IQueryable<T>`. ⚠️ Not reliable on a `decimal` column |
+| `MaxAsync()` | `Task<TResult?>` | Maximum value, with selector-free support on a projected `IQueryable<T>`. ⚠️ Not reliable on a `decimal` column |
 | `ContainsAsync()` | `Task<bool>` | Check whether a given item exists |
+| `AsAsyncEnumerable()` | `IAsyncEnumerable<T>` | Stream matching rows asynchronously |
+| `ForEachAsync()` | `Task` | Execute an action for each matching row |
 
 ### Modification Methods
 

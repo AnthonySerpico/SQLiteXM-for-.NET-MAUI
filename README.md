@@ -86,6 +86,7 @@ This Windows MAUI application showcases SQLiteXM through working query examples 
 - 🔗 Relationships 8 - join queries, navigation
 - 📊 Aggregations 10 - count, sum, group by, avg
 - 📦 Advanced LINQ 11 - complex queries, paging
+- 🧮 Selector-Free LINQ 5 - async aggregates, direct averages, streaming
 - 🎯 Raw SQL 15 - direct SQL execution
 - 📈 Performance 9 - large data sets, benchmarks
 - 🔄 Many-to-Many 8 - junction tables, relationships
