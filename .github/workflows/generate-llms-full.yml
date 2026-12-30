@@ -1,0 +1,48 @@
+name: Generate llms-full.txt
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'README.md'
+      - 'Docs/**/*.md'
+      - '.github/workflows/generate_llms_full.py'
+      - '.github/workflows/generate-llms-full.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generate-llms-full-master
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          ref: master
+
+      - name: Generate llms-full.txt
+        run: python3 .github/workflows/generate_llms_full.py
+
+      - name: Commit and push if changed
+        run: |
+          git add -- llms-full.txt
+
+          if git diff --cached --quiet -- llms-full.txt; then
+            echo "llms-full.txt is already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git commit --only -m "Update llms-full.txt" -- llms-full.txt
+          git push origin HEAD:master

@@ -11,7 +11,7 @@ Download the **[Query Gallery Demo](https://apps.microsoft.com/detail/9N1BB3HBTX
 ## 📋 Overview
 
 QueryGalleryDemo is an advanced sample application that showcases the full range of SQLiteXM's
-query capabilities through a categorized gallery of **129 working examples**. The app demonstrates:
+query capabilities through a categorized gallery of **136 working examples**. The app demonstrates:
 
 - **Chinook-style Schema**: ~25,000 records across 11 related tables (Artists, Albums, Tracks, Genres, Playlists, Customers, Invoices, etc.)
 - **LINQ Query Provider**: Type-safe, composable queries with full IntelliSense support
@@ -94,13 +94,13 @@ QueryExecutionPage (code + explanation + results + metrics)
 
 ```
 QueryGalleryDemo/
-├── Examples/                        # 114 attribute-declared, self-executing examples
+├── Examples/                        # 121 attribute-declared, self-executing examples
 │   ├── QueryExampleAttribute.cs    # [QueryExample] metadata + IQueryExampleRunner
 │   ├── Basic/BasicExamples.cs                      (10)
 │   ├── Relationships/RelationshipsExamples.cs       (8)
 │   ├── LoadWith/LoadWithExamples.cs                (15)
 │   ├── Aggregations/AggregationsExamples.cs        (10)
-│   ├── AdvancedLinq/AdvancedLinqExamples.cs        (11)
+│   ├── AdvancedLinq/AdvancedLinqExamples.cs        (18)
 │   ├── SelectorFreeLinq/SelectorFreeLinqExamples.cs (5)
 │   ├── Performance/PerformanceExamples.cs           (9)
 │   ├── ManyToMany/ManyToManyExamples.cs             (8)
@@ -137,7 +137,7 @@ QueryGalleryDemo/
 
 ## 🔍 Query Categories
 
-129 examples across 14 categories. Thirteen categories are generated from `[QueryExample]` classes;
+136 examples across 14 categories. Thirteen categories are generated from `[QueryExample]` classes;
 the **Raw SQL** category is built at runtime in `QueryExampleProvider` from `SqlStatements.json`.
 
 | # | Category | Examples | Primary QueryType |
@@ -145,7 +145,7 @@ the **Raw SQL** category is built at runtime in `QueryExampleProvider` from `Sql
 | 1 | Basic | 10 | Linq |
 | 2 | Relationships | 8 | Linq |
 | 3 | Aggregations | 10 | Linq |
-| 4 | Advanced LINQ | 11 | Linq |
+| 4 | Advanced LINQ | 18 | Linq |
 | 5 | Selector-Free LINQ | 5 | Linq |
 | 6 | Raw SQL | 15 | RawSql |
 | 7 | Performance | 9 | Linq |
@@ -156,7 +156,7 @@ the **Raw SQL** category is built at runtime in `QueryExampleProvider` from `Sql
 | 12 | Mixed Context | 10 | Mixed |
 | 13 | Benchmarks | 11 | Mixed |
 | 14 | LoadWith | 15 | Linq |
-| | **Total** | **129** | |
+| | **Total** | **136** | |
 
 ### 1. Basic (10)
 Get All Artists · Get All Genres · Filter Tracks by Genre · Find Artist by Name · Get Tracks by
@@ -173,10 +173,12 @@ Count Tracks by Genre · Album Count by Artist · Average Track Duration by Genr
 Customer · Sales by Genre · Average Invoice Total · MIN/MAX Track Prices · Customer Purchase
 Statistics · Tracks per Album Statistics · Revenue by Artist
 
-### 4. Advanced LINQ (11)
+### 4. Advanced LINQ (18)
 Paging with Skip/Take · Multiple ORDER BY · Complex WHERE with Multiple Conditions · Subquery (IN
 operator) · Subquery with Count · HAVING Clause · Conditional Aggregates · Top N per Group · Date
-Range Queries · String Manipulation · UNION
+Range Queries · String Manipulation · UNION · Dictionary Key-Only with Comparer · Dictionary
+Element Projection with Comparer · Lookup Key-Only: Table and Query · Lookup Element Projection ·
+Lookup Key Comparer · Lookup Element Projection with Comparer · Early-Stop Table and Query Enumeration
 
 ### 5. Selector-Free LINQ (5)
 Selector-Free Average and Sum · Nullable Selector-Free Aggregates · Direct Selector Average Over Int

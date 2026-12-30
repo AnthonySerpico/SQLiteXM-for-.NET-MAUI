@@ -14,7 +14,7 @@ This directory contains three sample applications demonstrating different aspect
 This demo runs completely self-contained. Simply extract the ZIP file on Windows and run `QueryGalleryDemo.exe`.
 
 **What it demonstrates:**
-- 129 working query examples across 14 categories
+- 136 working query examples across 14 categories
 - Basic queries (SELECT, WHERE, ORDER BY, LIKE)
 - Joins and table relationships (INNER, LEFT JOIN)
 - Eager loading of related entities with `LoadWith` (single, multiple, chained and nested paths)
@@ -117,7 +117,7 @@ This demo runs completely self-contained. Simply extract the ZIP file on Windows
 1. **Download:** [QueryGalleryDemo_Windows.zip](https://querygallerydemo.s3.us-east-1.amazonaws.com/QueryGalleryDemo_Windows.zip)
 2. **Extract** the ZIP to any folder
 3. **Run** `QueryGalleryDemo.exe` - the demo runs completely self-contained on Windows 10+
-4. Browse 129 query examples with live execution and performance metrics
+4. Browse 136 query examples with live execution and performance metrics
 
 ### Option 2: Build from Source (All Samples)
 

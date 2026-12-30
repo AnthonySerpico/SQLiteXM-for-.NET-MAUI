@@ -1,6 +1,7 @@
 ﻿using QueryGalleryDemo.Examples;
 using QueryGalleryDemo.Models;
 using SQLiteXM;
+using System.Linq.Expressions;
 
 namespace QueryGalleryDemo.Examples.AdvancedLinq;
 
@@ -455,5 +456,343 @@ internal sealed class Adv11Example : IQueryExampleRunner
             .ToList();
 
         return Task.FromResult<object>(combined);
+    }
+}
+
+[QueryExample(
+    id: "adv_12",
+    name: "Dictionary Key-Only with Comparer",
+    description: "Create dictionaries with custom key comparison and element projection",
+    category: QueryCategory.AdvancedLinq,
+    type: QueryType.Linq,
+    explanation: """
+**How It Works:**
+1. Select a filtered artist query
+2. Use ToDictionaryAsync with a case-insensitive string comparer
+3. Use the key-plus-element overload to project only the artist name
+4. Return a compact summary that demonstrates both dictionary forms
+
+**Key Concepts:**
+- The comparer overload works on SxmTable<T> and IQueryable<T>
+- Element projection avoids materializing a full entity in the dictionary value
+- Duplicate keys are rejected with ArgumentException
+- Null selectors and comparers are rejected with ArgumentNullException
+""")]
+internal sealed class Adv12Example : IQueryExampleRunner
+{
+    public async Task<object> RunAsync()
+    {
+        await using SxmTransaction ctx = new SxmTransaction("Chinook");
+
+        SxmTable<Artist> artists = ctx.GetTable<Artist>();
+        IQueryable<Artist> filteredArtists = artists
+            .Where(artist => artist.Name.StartsWith("A"))
+            .Take(25);
+
+        Dictionary<string, Artist> tableArtistsByName = await artists
+            .ToDictionaryAsync(artist => artist.Name, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, Artist> queryArtistsByName = await filteredArtists
+            .ToDictionaryAsync(artist => artist.Name, StringComparer.OrdinalIgnoreCase);
+
+        var summary = new
+        {
+            TableArtistsByNameCount = tableArtistsByName.Count,
+            QueryArtistsByNameCount = queryArtistsByName.Count,
+            LookupName = "AC/DC",
+            FoundAcDc = tableArtistsByName.ContainsKey("ac/dc")
+        };
+
+        return new[] { summary };
+    }
+}
+
+[QueryExample(
+    id: "adv_13",
+    name: "Dictionary Element Projection with Comparer",
+    description: "Project artist names as dictionary elements with custom key comparison",
+    category: QueryCategory.AdvancedLinq,
+    type: QueryType.Linq,
+    explanation: """
+**How It Works:**
+1. Select a filtered artist query
+2. Use the key-plus-element ToDictionaryAsync overload on SxmTable<T>
+3. Repeat it on IQueryable<T> with the same case-insensitive comparer
+4. Return counts and verify that the projected values match
+
+**Key Concepts:**
+- Element-selector overloads avoid storing complete entities as dictionary values
+- The comparer overload works on SxmTable<T> and IQueryable<T>
+- Duplicate keys are rejected with ArgumentException
+- Null selectors and comparers are rejected with ArgumentNullException
+""")]
+internal sealed class Adv13Example : IQueryExampleRunner
+{
+    public async Task<object> RunAsync()
+    {
+        await using SxmTransaction ctx = new SxmTransaction("Chinook");
+
+        SxmTable<Artist> artists = ctx.GetTable<Artist>();
+        IQueryable<Artist> filteredArtists = artists
+            .Where(artist => artist.Name.StartsWith("A"))
+            .Take(25);
+
+        Dictionary<string, string> tableNamesByName = await artists.ToDictionaryAsync(
+            artist => artist.Name,
+            artist => artist.Name,
+            StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> queryNamesByName = await filteredArtists.ToDictionaryAsync(
+            artist => artist.Name,
+            artist => artist.Name,
+            StringComparer.OrdinalIgnoreCase);
+
+        var summary = new
+        {
+            TableNamesByNameCount = tableNamesByName.Count,
+            QueryNamesByNameCount = queryNamesByName.Count,
+            FoundAcDc = queryNamesByName.ContainsKey("ac/dc")
+        };
+
+        return new[] { summary };
+    }
+}
+
+[QueryExample(
+    id: "adv_14",
+    name: "Lookup Key-Only: Table and Query",
+    description: "Process a table or query until a predicate stops enumeration",
+    category: QueryCategory.AdvancedLinq,
+    type: QueryType.Linq,
+    explanation: """
+**How It Works:**
+1. Filter and order a small set of premium tracks
+2. Pass a predicate to ForEachUntilAsync
+3. Increment a visit count until the predicate returns false
+4. Return the stopped position and collected names
+
+**Key Concepts:**
+- ForEachUntilAsync is available for SxmTable<T> and IQueryable<T>
+- Returning true continues enumeration
+- Returning false stops enumeration immediately
+- CancellationToken can stop enumeration with the transaction's cancellation model
+""")]
+internal sealed class Adv14Example : IQueryExampleRunner
+{
+    public async Task<object> RunAsync()
+    {
+        await using SxmTransaction ctx = new SxmTransaction("Chinook");
+
+        SxmTable<Track> tracks = ctx.GetTable<Track>();
+        IQueryable<Track> premiumTracks = tracks.Where(track => track.UnitPrice >= 1.5m);
+
+        ILookup<int, Track> tableLookup = await tracks.ToLookupAsync(track => track.Milliseconds / 60000);
+        ILookup<int, Track> queryLookup = await premiumTracks.ToLookupAsync(track => track.Milliseconds / 60000);
+
+        var summary = new
+        {
+            TableGroupCount = tableLookup.Count,
+            QueryGroupCount = queryLookup.Count,
+            PremiumThreeMinuteGroups = queryLookup[3].Count()
+        };
+
+        return new[] { summary };
+    }
+}
+
+[QueryExample(
+    id: "adv_15",
+    name: "Lookup Element Projection",
+    description: "Project names or prices as lookup values for table and query forms",
+    category: QueryCategory.AdvancedLinq,
+    type: QueryType.Linq,
+    explanation: """
+**How It Works:**
+1. Use Track.UnitPrice as a numeric lookup key
+2. Project Track.Name as the element value
+3. Call the key-plus-element overload on SxmTable<T>
+4. Repeat it on an IQueryable<T> after filtering
+
+**Key Concepts:**
+- Lookup elements do not need to be complete entities
+- Key-plus-element overloads support names, IDs, totals, or other projections
+- Table and query overloads preserve the same grouping behavior
+""")]
+internal sealed class Adv15Example : IQueryExampleRunner
+{
+    public async Task<object> RunAsync()
+    {
+        await using SxmTransaction ctx = new SxmTransaction("Chinook");
+
+        SxmTable<Track> tracks = ctx.GetTable<Track>();
+        IQueryable<Track> premiumTracks = tracks.Where(track => track.UnitPrice >= 1.5m).Take(100);
+
+        ILookup<decimal, string> tableNamesByPrice = await tracks
+            .ToLookupAsync(track => track.UnitPrice, track => track.Name);
+        ILookup<decimal, decimal> queryPricesByPrice = await premiumTracks
+            .ToLookupAsync(track => track.UnitPrice, track => track.UnitPrice);
+
+        var summary = new
+        {
+            TablePriceGroupCount = tableNamesByPrice.Count,
+            QueryPriceGroupCount = queryPricesByPrice.Count,
+            Premium1_99Names = tableNamesByPrice[1.99m].Take(5).ToList()
+        };
+
+        return new[] { summary };
+    }
+}
+
+[QueryExample(
+    id: "adv_16",
+    name: "Lookup Key Comparer",
+    description: "Use case-insensitive key grouping for table and query lookups",
+    category: QueryCategory.AdvancedLinq,
+    type: QueryType.Linq,
+    explanation: """
+**How It Works:**
+1. Select tracks or artists with string keys
+2. Supply StringComparer.OrdinalIgnoreCase
+3. Call the key-only comparer overload on a table
+4. Call it again on a filtered query
+
+**Key Concepts:**
+- Lookup comparer overloads merge keys that compare equal
+- OrdinalIgnoreCase is useful for names and case-insensitive labels
+- Null comparer or key-selector arguments produce ArgumentNullException
+""")]
+internal sealed class Adv16Example : IQueryExampleRunner
+{
+    public async Task<object> RunAsync()
+    {
+        await using SxmTransaction ctx = new SxmTransaction("Chinook");
+
+        SxmTable<Artist> artists = ctx.GetTable<Artist>();
+        IQueryable<Artist> filteredArtists = artists.Where(artist => artist.Name.StartsWith("A")).Take(100);
+
+        ILookup<string, Artist> tableLookup = await artists
+            .ToLookupAsync(artist => artist.Name, StringComparer.OrdinalIgnoreCase);
+        ILookup<string, Artist> queryLookup = await filteredArtists
+            .ToLookupAsync(artist => artist.Name, StringComparer.OrdinalIgnoreCase);
+
+        var summary = new
+        {
+            TableLookupGroupCount = tableLookup.Count,
+            QueryLookupGroupCount = queryLookup.Count,
+            CaseInsensitiveAcDcCount = tableLookup["ac/dc"].Count()
+        };
+
+        return new[] { summary };
+    }
+}
+
+[QueryExample(
+    id: "adv_17",
+    name: "Lookup Element Projection with Comparer",
+    description: "Combine key comparison and projected elements in one lookup call",
+    category: QueryCategory.AdvancedLinq,
+    type: QueryType.Linq,
+    explanation: """
+**How It Works:**
+1. Group artists by name using a case-insensitive comparer
+2. Project the artist name as the lookup element
+3. Demonstrate the table overload
+4. Demonstrate the same overload after IQueryable filtering
+
+**Key Concepts:**
+- This overload combines comparer and element selection
+- It avoids storing full entities when only projected values are needed
+- Both table and query forms accept the comparer as the final overload argument
+""")]
+internal sealed class Adv17Example : IQueryExampleRunner
+{
+    public async Task<object> RunAsync()
+    {
+        await using SxmTransaction ctx = new SxmTransaction("Chinook");
+
+        SxmTable<Artist> artists = ctx.GetTable<Artist>();
+        IQueryable<Artist> filteredArtists = artists.Where(artist => artist.Name.StartsWith("A")).Take(100);
+
+        ILookup<string, string> tableLookup = await artists.ToLookupAsync(
+            artist => artist.Name,
+            artist => artist.Name,
+            StringComparer.OrdinalIgnoreCase);
+        ILookup<string, string> queryLookup = await filteredArtists.ToLookupAsync(
+            artist => artist.Name,
+            artist => artist.Name,
+            StringComparer.OrdinalIgnoreCase);
+
+        var summary = new
+        {
+            TableProjectedGroupCount = tableLookup.Count,
+            QueryProjectedGroupCount = queryLookup.Count,
+            AcDcValues = tableLookup["AC/DC"].ToList()
+        };
+
+        return new[] { summary };
+    }
+}
+
+[QueryExample(
+    id: "adv_18",
+    name: "Early-Stop Table and Query Enumeration",
+    description: "Stop table or query enumeration after a chosen number of rows",
+    category: QueryCategory.AdvancedLinq,
+    type: QueryType.Linq,
+    explanation: """
+**How It Works:**
+1. Create table and filtered-query enumeration targets
+2. Visit rows until the collected count reaches five
+3. Return false to stop further enumeration
+4. Repeat with an empty query and verify no visits occur
+
+**Key Concepts:**
+- ForEachUntilAsync is available for SxmTable<T> and IQueryable<T>
+- Returning true continues; returning false stops immediately
+- Empty queries execute no predicate calls
+- An optional CancellationToken participates in the transaction cancellation model
+""")]
+internal sealed class Adv18Example : IQueryExampleRunner
+{
+    public async Task<object> RunAsync()
+    {
+        await using SxmTransaction ctx = new SxmTransaction("Chinook");
+
+        SxmTable<Track> tracks = ctx.GetTable<Track>();
+        IQueryable<Track> premiumTracks = tracks
+            .Where(track => track.UnitPrice >= 1.5m)
+            .OrderBy(track => track.Name)
+            .Take(20);
+
+        List<string> tableNames = new List<string>();
+        await tracks.ForEachUntilAsync(track =>
+        {
+            tableNames.Add(track.Name);
+            return tableNames.Count < 5;
+        });
+
+        List<string> queryNames = new List<string>();
+        await premiumTracks.ForEachUntilAsync(track =>
+        {
+            queryNames.Add(track.Name);
+            return queryNames.Count < 5;
+        });
+
+        int emptyVisits = 0;
+        await tracks.Where(track => track.Name == "__missing_gallery_example__")
+            .ForEachUntilAsync(track =>
+            {
+                emptyVisits++;
+                return true;
+            });
+
+        var summary = new
+        {
+            TableVisitCount = tableNames.Count,
+            QueryVisitCount = queryNames.Count,
+            EmptyVisitCount = emptyVisits,
+            TableNames = string.Join(", ", tableNames),
+            QueryNames = string.Join(", ", queryNames)
+        };
+
+        return new[] { summary };
     }
 }

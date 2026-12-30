@@ -1,5 +1,6 @@
 using FluentAssertions;
 using SQLiteXM;
+using System.Linq.Expressions;
 
 namespace SQLiteXM.Tests;
 
@@ -220,6 +221,248 @@ public class SelectorFreeAndStreamingLinqTests : TestBase
 
         tableNames.Should().BeEquivalentTo($"{prefix}_A", $"{prefix}_B");
         queryNames.Should().BeEquivalentTo($"{prefix}_A", $"{prefix}_B");
+
+        await ctx.RollbackTransactionAsync();
+    }
+
+    [Fact]
+    public async Task MissingLinqOverloads_DictionaryLookupAndUntil_ReturnExpectedResults()
+    {
+        await InitializeSqliteXMAsync();
+        string prefix = NewPrefix();
+
+        await using SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.GetTable<SimpleEntity>().DeleteAsync();
+        await ctx.InsertAsync(new SimpleEntity { Name = $"{prefix}_A", Age = 10 });
+        await ctx.InsertAsync(new SimpleEntity { Name = $"{prefix}_a", Age = 20 });
+        await ctx.InsertAsync(new SimpleEntity { Name = $"{prefix}_B", Age = 30 });
+
+        SxmTable<SimpleEntity> table = ctx.GetTable<SimpleEntity>();
+        IQueryable<SimpleEntity> query = table.Where(entity => entity.Name!.StartsWith(prefix));
+
+        Dictionary<int, SimpleEntity> dictionary = await query.ToDictionaryAsync(
+            entity => entity.Age,
+            EqualityComparer<int>.Default);
+        dictionary.Count.Should().Be(3);
+
+        ILookup<string, string> lookup = await query.ToLookupAsync(
+            entity => entity.Name!.Substring(prefix.Length),
+            entity => entity.Name!,
+            StringComparer.OrdinalIgnoreCase);
+        lookup["_A"].Count().Should().Be(2);
+
+        int visits = 0;
+        await query.ForEachUntilAsync(entity =>
+        {
+            visits++;
+            return false;
+        });
+        visits.Should().Be(1);
+
+        await ctx.RollbackTransactionAsync();
+    }
+
+    [Fact]
+    public async Task ComparerDictionaryOverloads_AllTableAndQueryableVariants_ReturnExpectedValues()
+    {
+        await InitializeSqliteXMAsync();
+        await using SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.GetTable<SimpleEntity>().DeleteAsync();
+
+        await ctx.InsertAsync(new SimpleEntity { Name = "Alpha", Age = 10 });
+        await ctx.InsertAsync(new SimpleEntity { Name = "Beta", Age = 20 });
+        SxmTable<SimpleEntity> table = ctx.GetTable<SimpleEntity>();
+        IQueryable<SimpleEntity> query = table.Where(entity => entity.Age >= 10);
+
+        Dictionary<string, SimpleEntity> tableKeyOnly = await table.ToDictionaryAsync(
+            entity => entity.Name!, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string?> tableElement = await table.ToDictionaryAsync(
+            entity => entity.Name!, entity => entity.Name, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, SimpleEntity> queryKeyOnly = await query.ToDictionaryAsync(
+            entity => entity.Name!, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string?> queryElement = await query.ToDictionaryAsync(
+            entity => entity.Name!, entity => entity.Name, StringComparer.OrdinalIgnoreCase);
+
+        tableKeyOnly["ALPHA"].Age.Should().Be(10);
+        tableElement["BETA"].Should().Be("Beta");
+        queryKeyOnly["alpha"].Age.Should().Be(10);
+        queryElement["beta"].Should().Be("Beta");
+
+        await ctx.RollbackTransactionAsync();
+    }
+
+    [Fact]
+    public async Task ComparerDictionaryOverloads_DuplicateKeysThrowForTableAndQueryable()
+    {
+        await InitializeSqliteXMAsync();
+        await using SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.GetTable<SimpleEntity>().DeleteAsync();
+
+        await ctx.InsertAsync(new SimpleEntity { Name = "Alpha", Age = 10 });
+        await ctx.InsertAsync(new SimpleEntity { Name = "alpha", Age = 20 });
+        SxmTable<SimpleEntity> table = ctx.GetTable<SimpleEntity>();
+        IQueryable<SimpleEntity> query = table.Where(entity => entity.Age >= 10);
+
+        await table.Invoking(async candidate => await candidate.ToDictionaryAsync(
+            entity => entity.Name!, StringComparer.OrdinalIgnoreCase))
+            .Should().ThrowAsync<ArgumentException>();
+        await table.Invoking(async candidate => await candidate.ToDictionaryAsync(
+            entity => entity.Name!, entity => entity.Age, StringComparer.OrdinalIgnoreCase))
+            .Should().ThrowAsync<ArgumentException>();
+        await query.Invoking(async candidate => await candidate.ToDictionaryAsync(
+            entity => entity.Name!, StringComparer.OrdinalIgnoreCase))
+            .Should().ThrowAsync<ArgumentException>();
+        await query.Invoking(async candidate => await candidate.ToDictionaryAsync(
+            entity => entity.Name!, entity => entity.Age, StringComparer.OrdinalIgnoreCase))
+            .Should().ThrowAsync<ArgumentException>();
+
+        await ctx.RollbackTransactionAsync();
+    }
+
+    [Fact]
+    public async Task DictionaryAndLookupOverloads_NullAndEmptyInputs_HandleEdges()
+    {
+        await InitializeSqliteXMAsync();
+        await using SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.GetTable<SimpleEntity>().DeleteAsync();
+
+        SxmTable<SimpleEntity> table = ctx.GetTable<SimpleEntity>();
+        IQueryable<SimpleEntity> query = table.Where(entity => entity.Age >= 0);
+
+        Expression<Func<SimpleEntity, string?>> nullKey = null!;
+        Expression<Func<SimpleEntity, string?>> nullElement = null!;
+        IEqualityComparer<string> nullComparer = null!;
+
+        await table.Invoking(async candidate => await candidate.ToDictionaryAsync(nullKey, StringComparer.OrdinalIgnoreCase)).Should().ThrowAsync<ArgumentNullException>();
+        await query.Invoking(async candidate => await candidate.ToDictionaryAsync(nullKey, StringComparer.OrdinalIgnoreCase)).Should().ThrowAsync<ArgumentNullException>();
+        await table.Invoking(async candidate => await candidate.ToDictionaryAsync(entity => entity.Name!, nullElement, StringComparer.OrdinalIgnoreCase)).Should().ThrowAsync<ArgumentNullException>();
+        await query.Invoking(async candidate => await candidate.ToDictionaryAsync(entity => entity.Name!, nullElement, StringComparer.OrdinalIgnoreCase)).Should().ThrowAsync<ArgumentNullException>();
+        await table.Invoking(async candidate => await candidate.ToDictionaryAsync(entity => entity.Name!, nullComparer)).Should().ThrowAsync<ArgumentNullException>();
+        await query.Invoking(async candidate => await candidate.ToDictionaryAsync(entity => entity.Name!, nullComparer)).Should().ThrowAsync<ArgumentNullException>();
+
+        await table.Invoking(async candidate => await candidate.ToLookupAsync(nullKey)).Should().ThrowAsync<ArgumentNullException>();
+        await query.Invoking(async candidate => await candidate.ToLookupAsync(nullKey)).Should().ThrowAsync<ArgumentNullException>();
+        await table.Invoking(async candidate => await candidate.ToLookupAsync(entity => entity.Name!, nullElement)).Should().ThrowAsync<ArgumentNullException>();
+        await query.Invoking(async candidate => await candidate.ToLookupAsync(entity => entity.Name!, nullElement)).Should().ThrowAsync<ArgumentNullException>();
+        await table.Invoking(async candidate => await candidate.ToLookupAsync(entity => entity.Name!, nullComparer)).Should().ThrowAsync<ArgumentNullException>();
+        await query.Invoking(async candidate => await candidate.ToLookupAsync(entity => entity.Name!, nullComparer)).Should().ThrowAsync<ArgumentNullException>();
+
+        Dictionary<string, SimpleEntity> emptyDictionary = await table
+            .Where(entity => entity.Name == "missing")
+            .ToDictionaryAsync(entity => entity.Name!, StringComparer.OrdinalIgnoreCase);
+        emptyDictionary.Should().BeEmpty();
+
+        ILookup<string, SimpleEntity> emptyLookup = await query
+            .Where(entity => entity.Name == "missing")
+            .ToLookupAsync(entity => entity.Name!, StringComparer.OrdinalIgnoreCase);
+        emptyLookup.Should().BeEmpty();
+
+        await ctx.RollbackTransactionAsync();
+    }
+
+    [Fact]
+    public async Task LookupOverloads_AllTableAndQueryableVariants_GroupNullAndRepeatingKeys()
+    {
+        await InitializeSqliteXMAsync();
+        await using SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.GetTable<SimpleEntity>().DeleteAsync();
+
+        await ctx.InsertAsync(new SimpleEntity { Name = "Alpha", Age = 10 });
+        await ctx.InsertAsync(new SimpleEntity { Name = "alpha", Age = 10 });
+        await ctx.InsertAsync(new SimpleEntity { Name = null, Age = 30 });
+        await ctx.InsertAsync(new SimpleEntity { Name = "Beta", Age = 20 });
+
+        SxmTable<SimpleEntity> table = ctx.GetTable<SimpleEntity>();
+        IQueryable<SimpleEntity> query = table.Where(entity => entity.Age >= 10);
+
+        ILookup<int, SimpleEntity> tableByAge = await table.ToLookupAsync(entity => entity.Age);
+        ILookup<int, string?> tableNamesByAge = await table.ToLookupAsync(entity => entity.Age, entity => entity.Name);
+        ILookup<string, SimpleEntity> tableByName = await table.ToLookupAsync(entity => entity.Name!, StringComparer.OrdinalIgnoreCase);
+        ILookup<string, string?> tableNamesByName = await table.ToLookupAsync(entity => entity.Name!, entity => entity.Name, StringComparer.OrdinalIgnoreCase);
+
+        ILookup<int, SimpleEntity> queryByAge = await query.ToLookupAsync(entity => entity.Age);
+        ILookup<int, string?> queryNamesByAge = await query.ToLookupAsync(entity => entity.Age, entity => entity.Name);
+        ILookup<string, SimpleEntity> queryByName = await query.ToLookupAsync(entity => entity.Name!, StringComparer.OrdinalIgnoreCase);
+        ILookup<string, string?> queryNamesByName = await query.ToLookupAsync(entity => entity.Name!, entity => entity.Name, StringComparer.OrdinalIgnoreCase);
+
+        tableByAge[10].Count().Should().Be(2);
+        tableNamesByAge[10].Should().Contain("Alpha").And.Contain("alpha");
+        tableByName["ALPHA"].Count().Should().Be(2);
+        tableNamesByName["alpha"].Should().Contain("Alpha").And.Contain("alpha");
+        tableByName[null!].Should().ContainSingle();
+
+        queryByAge[30].Should().ContainSingle();
+        queryNamesByAge[30].Should().ContainSingle().Which.Should().BeNull();
+        queryByName["BETA"].Should().ContainSingle();
+        queryNamesByName["ALPHA"].Should().HaveCount(2);
+
+        await ctx.RollbackTransactionAsync();
+    }
+
+    [Fact]
+    public async Task ForEachUntilAsync_TableAndQueryable_StopAtPredicateAndHandleEmptyQueries()
+    {
+        await InitializeSqliteXMAsync();
+        await using SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.GetTable<SimpleEntity>().DeleteAsync();
+
+        await ctx.InsertAsync(new SimpleEntity { Name = "A", Age = 10 });
+        await ctx.InsertAsync(new SimpleEntity { Name = "B", Age = 20 });
+        await ctx.InsertAsync(new SimpleEntity { Name = "C", Age = 30 });
+
+        SxmTable<SimpleEntity> table = ctx.GetTable<SimpleEntity>();
+        IQueryable<SimpleEntity> query = table.Where(entity => entity.Age >= 20);
+
+        int tableVisits = 0;
+        await table.ForEachUntilAsync(entity =>
+        {
+            tableVisits++;
+            return false;
+        });
+        tableVisits.Should().Be(1);
+
+        int tableAllVisits = 0;
+        await table.ForEachUntilAsync(entity =>
+        {
+            tableAllVisits++;
+            return true;
+        });
+        tableAllVisits.Should().Be(3);
+
+        int queryVisits = 0;
+        await query.ForEachUntilAsync(entity =>
+        {
+            queryVisits++;
+            return false;
+        });
+        queryVisits.Should().Be(1);
+
+        int emptyVisits = 0;
+        await table.Where(entity => entity.Name == "missing").ForEachUntilAsync(entity =>
+        {
+            emptyVisits++;
+            return true;
+        });
+        emptyVisits.Should().Be(0);
+
+        await ctx.RollbackTransactionAsync();
+    }
+
+    [Fact]
+    public async Task NullDictionaryKeyThrowsRatherThanAddingNullKey()
+    {
+        await InitializeSqliteXMAsync();
+        await using SxmTransaction ctx = new SxmTransaction(TestDatabaseName);
+        await ctx.GetTable<SimpleEntity>().DeleteAsync();
+        await ctx.InsertAsync(new SimpleEntity { Name = null, Age = 10 });
+
+        SxmTable<SimpleEntity> table = ctx.GetTable<SimpleEntity>();
+        IQueryable<SimpleEntity> query = table.Where(entity => entity.Age == 10);
+
+        await table.Invoking(async candidate => await candidate.ToDictionaryAsync(
+            entity => entity.Name!, EqualityComparer<string>.Default)).Should().ThrowAsync<ArgumentNullException>();
+        await query.Invoking(async candidate => await candidate.ToDictionaryAsync(
+            entity => entity.Name!, EqualityComparer<string>.Default)).Should().ThrowAsync<ArgumentNullException>();
 
         await ctx.RollbackTransactionAsync();
     }

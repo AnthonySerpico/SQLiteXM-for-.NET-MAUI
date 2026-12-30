@@ -60,7 +60,7 @@ This Windows MAUI application showcases SQLiteXM through working query examples 
 </a>
 
 **Features:**
-- ✅ 125+ working query examples across 13 categories - LINQ, SQL, Bulk Insert, Benchmarks, and more.
+- ✅ 136 working query examples across 14 categories - LINQ, SQL, Bulk Insert, Benchmarks, and more.
 - ✅ Live code execution with performance metrics
 - ✅ Realistic music database (~25,000 records) 
 
@@ -85,7 +85,7 @@ This Windows MAUI application showcases SQLiteXM through working query examples 
 - ✅ Basic Queries 10 - simple select, where, order by
 - 🔗 Relationships 8 - join queries, navigation
 - 📊 Aggregations 10 - count, sum, group by, avg
-- 📦 Advanced LINQ 11 - complex queries, paging
+- 📦 Advanced LINQ 18 - complex queries, paging
 - 🧮 Selector-Free LINQ 5 - async aggregates, direct averages, streaming
 - 🎯 Raw SQL 15 - direct SQL execution
 - 📈 Performance 9 - large data sets, benchmarks
@@ -280,13 +280,14 @@ Over **1000+ tests**, run against both **.NET 8** and **.NET 10** (2000+ test ex
 
 ### Performance Benchmarks (from test suite)
 
-| Operation | Time | Details |
-|-----------|------|---------|
-| 10,000 row insert (transacted) | 0.45s | Using explicit transaction |
-| 10,000 row bulk insert | 0.25s | Transacted bulk insert |
-| 50,000 row query | 14ms | With index |
-| Complex LINQ (20K rows) | 12ms | Joins + filters |
-| 100 concurrent writes | 1.2s | Thread-safe operations |
+| Operation | .NET 8 | .NET 10 | Details |
+|-----------|-------:|--------:|---------|
+| 10,000 row insert (transacted) | 0.51s | 0.64s | Using explicit transaction |
+| 10,000 row bulk insert | 0.14s | 0.10s | Transacted bulk insert |
+| 50,000 row query | 8ms | 9ms | Indexed Price filter + ordering |
+| Complex LINQ (20K rows) | 155ms | 112ms | Filtering, sorting + paging |
+| 100 concurrent writes (2 databases) | 1.08s | 0.79s | 50 writes per database |
+| 100 concurrent writes | 1.70s | 1.74s | Separate transactions writing to the same database |
 
 Benchmark results are environment-dependent and are provided as indicative results from the project's test suite rather than universal performance guarantees.
 
@@ -382,6 +383,17 @@ SQLiteXM removes that burden:
 
 As with any MAUI project, run your Release build on a device or emulator before shipping — Debug builds do not 
 trim, so that is the only place trimming behavior can be observed.
+
+---
+
+## 🤖 AI-Assisted Development
+
+SQLiteXM provides AI-friendly documentation resources designed to help AI coding assistants understand the library, its APIs, recommended usage patterns, and supported features.
+
+- [llms.txt](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/llms.txt) — Structured documentation index with links to individual technical guides.
+- [llms-full.txt](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/llms-full.txt) — Complete consolidated technical documentation, including API references, code examples, configuration options, and recommended usage patterns.
+
+These resources can be provided directly to AI coding assistants when developing applications with SQLiteXM.
 
 ---
 

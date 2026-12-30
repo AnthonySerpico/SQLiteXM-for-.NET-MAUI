@@ -14,6 +14,16 @@ public class LinqCancellationTransactionTests : TestBase
     [InlineData("query-foreach")]
     [InlineData("table-stream")]
     [InlineData("query-stream")]
+    [InlineData("table-dictionary")]
+    [InlineData("query-dictionary")]
+    [InlineData("table-dictionary-element")]
+    [InlineData("query-dictionary-element")]
+    [InlineData("table-lookup")]
+    [InlineData("query-lookup")]
+    [InlineData("table-lookup-element")]
+    [InlineData("query-lookup-element")]
+    [InlineData("table-until")]
+    [InlineData("query-until")]
     public async Task CancelledLinqRead_FaultsTransactionAndRollsBackEarlierWrite(string operation)
     {
         await InitializeSqliteXMAsync();
@@ -87,6 +97,36 @@ public class LinqCancellationTransactionTests : TestBase
                 {
                     _ = entity;
                 }
+                break;
+            case "table-dictionary":
+                await table.ToDictionaryAsync(entity => entity.Age, EqualityComparer<int>.Default, token);
+                break;
+            case "query-dictionary":
+                await query.ToDictionaryAsync(entity => entity.Age, EqualityComparer<int>.Default, token);
+                break;
+            case "table-dictionary-element":
+                await table.ToDictionaryAsync(entity => entity.Age, entity => entity.Name!, EqualityComparer<int>.Default, token);
+                break;
+            case "query-dictionary-element":
+                await query.ToDictionaryAsync(entity => entity.Age, entity => entity.Name!, EqualityComparer<int>.Default, token);
+                break;
+            case "table-lookup":
+                await table.ToLookupAsync(entity => entity.Age, EqualityComparer<int>.Default, token);
+                break;
+            case "query-lookup":
+                await query.ToLookupAsync(entity => entity.Age, EqualityComparer<int>.Default, token);
+                break;
+            case "table-lookup-element":
+                await table.ToLookupAsync(entity => entity.Age, entity => entity.Name!, EqualityComparer<int>.Default, token);
+                break;
+            case "query-lookup-element":
+                await query.ToLookupAsync(entity => entity.Age, entity => entity.Name!, EqualityComparer<int>.Default, token);
+                break;
+            case "table-until":
+                await table.ForEachUntilAsync(entity => false, token);
+                break;
+            case "query-until":
+                await query.ForEachUntilAsync(entity => false, token);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(operation), operation, "Unknown LINQ operation.");

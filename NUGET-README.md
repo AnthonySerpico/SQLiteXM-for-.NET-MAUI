@@ -58,7 +58,7 @@ This Windows MAUI application showcases SQLiteXM through working query examples 
 [![Get it from the Microsoft Store](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/images/GetFromMsft.png)](https://apps.microsoft.com/detail/9N1BB3HBTX2R)
 
 **Features:**
-- ✅ 129 working query examples across 14 categories - LINQ, SQL, Bulk Insert, Benchmarks, and more.
+- ✅ 136 working query examples across 14 categories - LINQ, SQL, Bulk Insert, Benchmarks, and more.
 - ✅ Live code execution with performance metrics
 - ✅ Realistic music database (~25,000 records) 
 
@@ -244,15 +244,30 @@ parameters rather than concatenating them into the SQL text
 
 ### Performance Benchmarks (from test suite)
 
-| Operation | Time | Details |
-|-----------|------|---------|
-| 10,000 row insert (transacted) | 0.45s | Using explicit transaction |
-| 10,000 row bulk insert | 0.25s | Transacted bulk insert |
-| 50,000 row query | 14ms | With index |
-| Complex LINQ (20K rows) | 12ms | Joins + filters |
-| 100 concurrent writes | 1.2s | Thread-safe operations |
+| Operation | .NET 8 | .NET 10 | Details |
+|-----------|-------:|--------:|---------|
+| 10,000 row insert (transacted) | 0.51s | 0.64s | Using explicit transaction |
+| 10,000 row bulk insert | 0.14s | 0.10s | Transacted bulk insert |
+| 50,000 row query | 8ms | 9ms | Indexed Price filter + ordering |
+| Complex LINQ (20K rows) | 155ms | 112ms | Filtering, sorting + paging |
+| 100 concurrent writes (2 databases) | 1.08s | 0.79s | 50 writes per database |
+| 100 concurrent writes | 1.70s | 1.74s | Separate transactions writing to the same database |
 
 Benchmark results are environment-dependent and are provided as indicative results from the project's test suite rather than universal performance guarantees.
+
+<details>
+<summary>Test environment</summary>
+
+- **Operating system:** Windows 11 Home, build 26300
+- **Processor:** AMD Ryzen 7 Microsoft Surface (R) Edition (16 logical processors)
+- **Memory:** 7.5 GB
+- **.NET SDK installed:** 11.0.101
+- **Test target framework/runtime:** net8.0 and net10.0 (both x64)
+- **SQLite provider:** Microsoft.Data.Sqlite 10.0.13; native SQLite engine version not verified
+- **Build configuration:** Release
+- **Test environment:** Physical machine
+
+</details>
 
 ### Test Coverage
 

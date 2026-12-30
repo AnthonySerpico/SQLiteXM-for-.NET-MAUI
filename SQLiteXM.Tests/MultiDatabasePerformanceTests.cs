@@ -118,46 +118,89 @@ public class MultiDatabasePerformanceTests : IDisposable
     #region Bulk Insert Performance Tests
 
     [Fact]
-    public async Task BulkInsert_10000Products_CompletesInReasonableTime()
+    public async Task TransactedInsert_10000Products_CompletesInReasonableTime()
     {
-        // Arrange
         CreateMultiDatabaseSqlStatements();
-        var options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
+        SxmDatabaseOptions options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
 
         await SxmDatabase.ResetForTestingAsync();
-        using var stream1 = File.OpenRead(_testStatementsPath);
-        await SxmDatabase.InitializeAsync(stream1, options);
+        using FileStream stream = File.OpenRead(_testStatementsPath);
+        await SxmDatabase.InitializeAsync(stream, options);
         await SxmDatabase.RegisterEntitiesAsync(typeof(Product));
 
-        var stopwatch = Stopwatch.StartNew();
-
-        // Act - Insert 10,000 products using a transaction for efficiency
-        var connection = new SxmConnection("products", shared: false);
-        await using (var transaction = await SxmTransaction.CreateAsync(connection))
+        List<Product> products = new List<Product>(10_000);
+        for (int i = 0; i < 10_000; i++)
         {
-            for (int i = 0; i < 10_000; i++)
+            products.Add(new Product
             {
-                await new Product
-                {
-                    Name = $"Product {i}",
-                    Price = i * 1.5m,
-                    InStock = i % 2 == 0
-                }.SaveAsync();
-            }
-            await transaction.CommitTransactionAsync();
+                Name = $"Product {i}",
+                Price = i * 1.5m,
+                InStock = i % 2 == 0
+            });
         }
 
-        stopwatch.Stop();
-
-        // Assert - Should complete in under 60 seconds
-        Console.WriteLine($"10,000 inserts completed in {stopwatch.Elapsed.TotalSeconds:F2} seconds");
-        Assert.True(stopwatch.Elapsed.TotalSeconds < 60,
-            $"10K inserts took {stopwatch.Elapsed.TotalSeconds:F2}s (expected <60s)");
-
-        // Verify all entities were created
-        await using (var context = new SxmTransaction("products"))
+        SxmConnection connection = new SxmConnection("products", shared: false);
+        await using (SxmTransaction transaction = await SxmTransaction.CreateAsync(connection))
         {
-            var count = context.GetTable<Product>().Count();
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            foreach (Product product in products)
+            {
+                await product.SaveAsync();
+            }
+            await transaction.CommitTransactionAsync();
+            stopwatch.Stop();
+
+            Console.WriteLine($"10,000 transacted inserts completed in {stopwatch.Elapsed.TotalSeconds:F2} seconds");
+            Assert.True(stopwatch.Elapsed.TotalSeconds < 60,
+                $"10K inserts took {stopwatch.Elapsed.TotalSeconds:F2}s (expected <60s)");
+        }
+
+        await using (SxmTransaction context = new SxmTransaction("products"))
+        {
+            int count = context.GetTable<Product>().Count();
+            Assert.Equal(10_000, count);
+        }
+    }
+
+    [Fact]
+    public async Task BulkInsert_10000Products_ReportsElapsedTime()
+    {
+        CreateMultiDatabaseSqlStatements();
+        SxmDatabaseOptions options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
+
+        await SxmDatabase.ResetForTestingAsync();
+        using FileStream stream = File.OpenRead(_testStatementsPath);
+        await SxmDatabase.InitializeAsync(stream, options);
+        await SxmDatabase.RegisterEntitiesAsync(typeof(Product));
+
+        List<Product> products = new List<Product>(10_000);
+        for (int i = 0; i < 10_000; i++)
+        {
+            products.Add(new Product
+            {
+                Name = $"Product {i}",
+                Price = i * 1.5m,
+                InStock = i % 2 == 0
+            });
+        }
+
+        SxmConnection connection = new SxmConnection("products", shared: false);
+        await using (SxmTransaction transaction = await SxmTransaction.CreateAsync(connection))
+        {
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            int inserted = await transaction.BulkInsertAsync(products);
+            await transaction.CommitTransactionAsync();
+            stopwatch.Stop();
+
+            Console.WriteLine($"10,000 bulk inserts completed in {stopwatch.Elapsed.TotalSeconds:F2} seconds");
+            Assert.Equal(10_000, inserted);
+            Assert.True(stopwatch.Elapsed.TotalSeconds < 60,
+                $"10K bulk inserts took {stopwatch.Elapsed.TotalSeconds:F2}s (expected <60s)");
+        }
+
+        await using (SxmTransaction context = new SxmTransaction("products"))
+        {
+            int count = context.GetTable<Product>().Count();
             Assert.Equal(10_000, count);
         }
     }
@@ -239,20 +282,16 @@ public class MultiDatabasePerformanceTests : IDisposable
     [Fact]
     public async Task Query_LargeDataset_50KRecords_PerformsEfficiently()
     {
-        // Arrange - Create 50K products
         CreateMultiDatabaseSqlStatements();
-        var options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
+        SxmDatabaseOptions options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
 
         await SxmDatabase.ResetForTestingAsync();
-        using var stream3 = File.OpenRead(_testStatementsPath);
-        await SxmDatabase.InitializeAsync(stream3, options);
+        using FileStream stream = File.OpenRead(_testStatementsPath);
+        await SxmDatabase.InitializeAsync(stream, options);
         await SxmDatabase.RegisterEntitiesAsync(typeof(Product));
 
-        Console.WriteLine("Creating 50,000 test products...");
-        var insertStopwatch = Stopwatch.StartNew();
-
-        var connection = new SxmConnection("products", shared: false);
-        await using (var transaction = await SxmTransaction.CreateAsync(connection))
+        SxmConnection connection = new SxmConnection("products", shared: false);
+        await using (SxmTransaction transaction = await SxmTransaction.CreateAsync(connection))
         {
             for (int i = 0; i < 50_000; i++)
             {
@@ -266,77 +305,65 @@ public class MultiDatabasePerformanceTests : IDisposable
             await transaction.CommitTransactionAsync();
         }
 
-        insertStopwatch.Stop();
-        Console.WriteLine($"Test data created in {insertStopwatch.Elapsed.TotalSeconds:F2} seconds");
-
-        // Act - Query with filtering and ordering
-        var queryStopwatch = Stopwatch.StartNew();
-
-        await using (var context = new SxmTransaction("products"))
+        await using (SxmTransaction context = new SxmTransaction("products"))
         {
-            var results = context.GetTable<Product>()
+            IQueryable<Product> query = context.GetTable<Product>()
                 .Where(p => p.Price > 500 && p.InStock)
                 .OrderBy(p => p.Price)
-                .Take(100)
-                .ToList();
+                .Take(100);
 
-            queryStopwatch.Stop();
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            List<Product> results = query.ToList();
+            stopwatch.Stop();
 
-            // Assert
             Assert.True(results.Count > 0);
             Assert.True(results.Count <= 100);
-            Console.WriteLine($"Query of 50K records completed in {queryStopwatch.Elapsed.TotalMilliseconds:F0}ms");
-            Assert.True(queryStopwatch.Elapsed.TotalSeconds < 5,
-                $"Query took {queryStopwatch.Elapsed.TotalSeconds:F2}s (expected <5s)");
+            Console.WriteLine($"Indexed query of 50K records completed in {stopwatch.Elapsed.TotalMilliseconds:F0}ms");
+            Assert.True(stopwatch.Elapsed.TotalSeconds < 5,
+                $"Query took {stopwatch.Elapsed.TotalSeconds:F2}s (expected <5s)");
         }
     }
 
     [Fact]
     public async Task Query_ComplexLinq_LargeDataset_PerformsWell()
     {
-        // Arrange
         CreateMultiDatabaseSqlStatements();
-        var options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
+        SxmDatabaseOptions options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
 
         await SxmDatabase.ResetForTestingAsync();
-        using var stream4 = File.OpenRead(_testStatementsPath);
-        await SxmDatabase.InitializeAsync(stream4, options);
+        using FileStream stream = File.OpenRead(_testStatementsPath);
+        await SxmDatabase.InitializeAsync(stream, options);
         await SxmDatabase.RegisterEntitiesAsync(typeof(Product));
 
-        // Create 20K products with varied data
         for (int i = 0; i < 20_000; i++)
         {
             await new Product
             {
-                Name = $"Product {i % 100}",  // Repeated names to test grouping
+                Name = $"Product {i % 100}",
                 Price = (i % 500) * 2.5m,
                 InStock = i % 5 != 0
             }.SaveAsync();
         }
 
-        // Act - Complex query with multiple operations
-        var stopwatch = Stopwatch.StartNew();
-
-        await using (var context = new SxmTransaction("products"))
+        await using (SxmTransaction context = new SxmTransaction("products"))
         {
-            var results = context.GetTable<Product>()
+            IQueryable<Product> query = context.GetTable<Product>()
                 .Where(p => p.InStock && p.Price >= 100 && p.Price <= 800)
                 .OrderByDescending(p => p.Price)
                 .ThenBy(p => p.Name)
                 .Skip(50)
-                .Take(100)
-                .ToList();
+                .Take(100);
 
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            List<Product> results = query.ToList();
             stopwatch.Stop();
 
-            // Assert
             Assert.True(results.Count > 0);
             Assert.True(results.Count <= 100);
             Console.WriteLine($"Complex query on 20K records completed in {stopwatch.Elapsed.TotalMilliseconds:F0}ms");
             Assert.True(stopwatch.Elapsed.TotalSeconds < 5,
                 $"Complex query took {stopwatch.Elapsed.TotalSeconds:F2}s (expected <5s)");
 
-            // Verify ordering
             for (int i = 0; i < results.Count - 1; i++)
             {
                 Assert.True(results[i].Price >= results[i + 1].Price ||
@@ -402,43 +429,47 @@ public class MultiDatabasePerformanceTests : IDisposable
     {
         // Arrange
         CreateMultiDatabaseSqlStatements();
-        var options = new SxmDatabaseOptions { DatabaseFolderOverride = _testDbFolder };
+        SxmDatabaseOptions options = new SxmDatabaseOptions
+        {
+            DatabaseFolderOverride = _testDbFolder,
+            BusyTimeout = 5_000
+        };
 
         await SxmDatabase.ResetForTestingAsync();
-        using var stream6 = File.OpenRead(_testStatementsPath);
-        await SxmDatabase.InitializeAsync(stream6, options);
+        using FileStream stream = File.OpenRead(_testStatementsPath);
+        await SxmDatabase.InitializeAsync(stream, options);
         await SxmDatabase.RegisterEntitiesAsync(typeof(Product), typeof(Order));
 
-        // Act - Simulate 100 concurrent operations across both databases (50 each)
-        var tasks = new List<Task>();
-        var stopwatch = Stopwatch.StartNew();
-
+        List<Product> productsToInsert = new List<Product>(50);
+        List<Order> ordersToInsert = new List<Order>(50);
         for (int i = 0; i < 50; i++)
         {
-            var index = i;
-            tasks.Add(Task.Run(async () =>
+            productsToInsert.Add(new Product
             {
-                await new Product
-                {
-                    Name = $"Product {index}",
-                    Price = index * 10,
-                    InStock = true
-                }.SaveAsync();
-            }));
-            tasks.Add(Task.Run(async () =>
+                Name = $"Product {i}",
+                Price = i * 10,
+                InStock = true
+            });
+            ordersToInsert.Add(new Order
             {
-                await new Order
-                {
-                    CustomerName = $"Customer {index}",
-                    Total = index * 100,
-                    IsPaid = true
-                }.SaveAsync();
-            }));
+                CustomerName = $"Customer {i}",
+                Total = i * 100,
+                IsPaid = true
+            });
+        }
+
+        Task[] tasks = new Task[100];
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        for (int i = 0; i < 50; i++)
+        {
+            Product product = productsToInsert[i];
+            Order order = ordersToInsert[i];
+            tasks[i * 2] = Task.Run(() => product.SaveAsync());
+            tasks[i * 2 + 1] = Task.Run(() => order.SaveAsync());
         }
 
         await Task.WhenAll(tasks);
         stopwatch.Stop();
-
         // Assert - No exceptions, completes in reasonable time
         Console.WriteLine($"100 concurrent writes completed in {stopwatch.Elapsed.TotalSeconds:F2} seconds");
         Assert.True(stopwatch.Elapsed.TotalSeconds < 30,
@@ -460,6 +491,69 @@ public class MultiDatabasePerformanceTests : IDisposable
             Assert.Equal(Enumerable.Range(0, 50).Select(i => $"Customer {i}").OrderBy(n => n),
                 orders.Select(o => o.CustomerName).OrderBy(n => n));
             Assert.All(orders, o => Assert.True(o.IsPaid));
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentWrites_SingleDatabase_100Transactions_ReportsElapsedTime()
+    {
+        CreateMultiDatabaseSqlStatements();
+        SxmDatabaseOptions options = new SxmDatabaseOptions
+        {
+            DatabaseFolderOverride = _testDbFolder,
+            BusyTimeout = 5_000
+        };
+
+        await SxmDatabase.ResetForTestingAsync();
+        using FileStream stream = File.OpenRead(_testStatementsPath);
+        await SxmDatabase.InitializeAsync(stream, options);
+        await SxmDatabase.RegisterEntitiesAsync(typeof(Product));
+
+        const int writeCount = 100;
+        List<Product> productsToInsert = new List<Product>(writeCount);
+        for (int i = 0; i < writeCount; i++)
+        {
+            productsToInsert.Add(new Product
+            {
+                Name = $"SingleDatabaseProduct {i}",
+                Price = i,
+                InStock = true
+            });
+        }
+
+        TaskCompletionSource<bool> startSignal = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        Task[] writers = new Task[writeCount];
+        for (int i = 0; i < writeCount; i++)
+        {
+            Product product = productsToInsert[i];
+            writers[i] = Task.Run(async () =>
+            {
+                await startSignal.Task;
+                SxmConnection connection = new SxmConnection("products", shared: false);
+                await using SxmTransaction transaction = await SxmTransaction.CreateAsync(connection);
+                await product.SaveAsync();
+                await transaction.CommitTransactionAsync();
+            });
+        }
+
+        Stopwatch stopwatch = Stopwatch.StartNew();
+        startSignal.SetResult(true);
+        await Task.WhenAll(writers);
+        stopwatch.Stop();
+
+        Console.WriteLine($"100 concurrent writes to one database completed in {stopwatch.Elapsed.TotalSeconds:F2} seconds");
+        Assert.True(stopwatch.Elapsed.TotalSeconds < 30,
+            $"100 same-database writes took {stopwatch.Elapsed.TotalSeconds:F2}s (expected <30s)");
+
+        await using (SxmTransaction context = new SxmTransaction("products"))
+        {
+            List<Product> persisted = context.GetTable<Product>()
+                .Where(product => product.Name!.StartsWith("SingleDatabaseProduct "))
+                .ToList();
+            Assert.Equal(writeCount, persisted.Count);
+            Assert.Equal(productsToInsert.Select(product => product.Name).OrderBy(name => name),
+                persisted.Select(product => product.Name).OrderBy(name => name));
         }
     }
 
@@ -830,6 +924,7 @@ public class MultiDatabasePerformanceTests : IDisposable
     public class Product : SxmEntity
     {
         public string? Name { get; set; }
+        [Index]
         public decimal Price { get; set; }
         public bool InStock { get; set; }
     }

@@ -8,7 +8,7 @@
 
 ## 📦 What's Included
 
-QueryGalleryDemo is a Windows app with 129 working query examples organized into 14 categories. It uses a Chinook-style music database with about 25,000 records across 11 related tables.
+QueryGalleryDemo is a Windows app with 136 working query examples organized into 14 categories. It uses a Chinook-style music database with about 25,000 records across 11 related tables.
 
 ## 🎯 What You'll See
 
@@ -19,7 +19,7 @@ QueryGalleryDemo is a Windows app with 129 working query examples organized into
 | **Basic** | 10 | SELECT, WHERE, ORDER BY, LIKE, and DISTINCT |
 | **Relationships** | 8 | Joins, navigation, and related data |
 | **Aggregations** | 10 | COUNT, SUM, AVG, MIN, MAX, and GROUP BY |
-| **Advanced LINQ** | 11 | Paging, subqueries, HAVING, UNION, and more |
+| **Advanced LINQ** | 18 | Paging, subqueries, HAVING, UNION, dictionary overloads, lookup overload matrices, and early-stop enumeration |
 | **Selector-Free LINQ** | 5 | Async aggregates, direct averages, streaming, and 64-bit counts |
 | **Raw SQL** | 15 | Named SQL statements from configuration |
 | **Performance** | 9 | Query and indexing strategies |

@@ -1,0 +1,57 @@
+# SQLiteXM for .NET MAUI
+
+> SQLiteXM is a SQLite data access and entity mapping library for .NET MAUI applications, providing LINQ queries, named SQL statement files, schema evolution, concurrency-safe initialization, transaction management, and INotifyPropertyChanged integration for UI data binding.
+
+## Complete Documentation
+- [Full SQLiteXM Documentation](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/llms-full.txt): Complete consolidated documentation, including the project overview, all technical guides, API reference, code examples, configuration options, and initialization test coverage.
+
+## Start Here
+
+- [Documentation Overview](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/README.md): Guide index, reading paths, and quick lookup map for SQLiteXM documentation.
+- [Getting Started](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/getting-started.md): Step-by-step introduction to installing, initializing, configuring databases, defining entities, and basic CRUD operations.
+- [Basic Initialization](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/basic-initialization.md): Where and when to call StartInitialization and EnsureReadyAsync in MauiProgram, App.OnStart(), or before AppShell.
+
+## Data Modeling
+
+- [Defining Entities](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/defining-entities.md): Configuring tables, columns, primary keys, foreign keys, and indexes.
+- [Supported Data Types](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/supported-data-types.md): Reference mapping C# property types to SQLite data types.
+
+## Working with Data
+
+- [Working with Data](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/working-with-data.md): Querying, inserting, updating, and deleting data via LINQ, SQL, and entity persistence.
+- [LINQ Queries](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/linq-queries.md): Using SxmTable and async LINQ extension methods.
+- [Loading Related Data](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/loading-related-data.md): Defining navigation properties and eager loading relationships with LoadWith.
+- [Concurrency](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/concurrency.md): Safe patterns for Task.WhenAll, parallel tasks, and background threads.
+- [Advanced Transaction Processing](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/advanced-transaction-processing.md): Commit, rollback, cancellation, failure recovery, and nested transaction behavior.
+- [Error Handling](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/error-handling.md): Exception hierarchy and branching on SxmException.ErrorCode.
+
+## Configuration & App Evolution
+
+- [Database Configuration Options](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/database-configuration-options.md): PRAGMA settings, connection pooling, WAL checkpointing, and timeouts.
+- [SQL Statement File](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/sql-statement-file.md): Schema and configuration reference for SqlStatements.json.
+- [Schema Evolution](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/schema-evolution.md): Migrating tables, columns, indexes, and relationships as models evolve.
+- [Multiple Databases](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/multiple-databases.md): Configuring and isolating multiple SQLite databases in one app.
+
+## .NET MAUI Integration
+
+- [INotifyPropertyChanged](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/inotifypropertychanged.md): Integrating SQLiteXM entities with .NET MAUI UI data binding.
+- [Application Lifecycle](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/application-lifecycle.md): Protecting database operations during iOS and Android app suspension and resume.
+- [Advanced Initialization Patterns](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/advanced-initialization-patterns.md): Thread-safe database readiness across multiple startup entry points and background tasks.
+
+## Reference, Demos & Diagnostics
+
+- [API Reference](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/api-reference.md): Complete listing of public classes, methods, properties, attributes, enums, and delegates.
+- [QueryGallery Demo](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/querygallery-demo.md): Sample queries and demonstration walkthrough.
+- [Debugging](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/debugging.md): Configuring Visual Studio symbols to step into SQLiteXM source code.
+- [Versioning Policy](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/versioning.md): Semantic versioning rules and upgrade impact guidance.
+- [Initialization Test Coverage](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/Docs/advanced-initialization-patterns-test-coverage.md): Verification evidence and startup benchmarks for initialization guarantees.
+
+## Source Code, Tests & Sample Applications
+
+- [SQLiteXM Source Code](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/tree/master/SQLiteXM): Complete ORM implementation, including entity mapping, database initialization, LINQ integration, SQL execution, transaction processing, schema management, and connection handling. Consult the source code when investigating implementation details or understanding how a particular feature works.
+
+- [SQLiteXM Automated Tests](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/tree/master/SQLiteXM.Tests): Automated test suite verifying SQLiteXM functionality, expected behavior, edge cases, concurrency, transactions, initialization, and performance. Tests provide additional evidence of actual implementation behavior and help clarify intended API usage.
+
+- [SQLiteXM Sample Applications](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/tree/master/Samples): Sample .NET MAUI applications demonstrating how to integrate and use SQLiteXM in real application scenarios.
+
+- [SQLiteXM Solution](https://github.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/blob/master/SQLiteXM.sln): Visual Studio solution containing the library, test projects, and associated development projects.
