@@ -1,6 +1,7 @@
 """Generate a deterministic, AI-friendly snapshot of the SQLiteXM library."""
 
 from pathlib import Path, PurePosixPath
+import codecs
 import os
 import re
 import subprocess
@@ -87,12 +88,48 @@ def make_code_block(content, language):
     return f"{fence}{language}\n{content.rstrip(chr(10))}\n{fence}"
 
 
+def read_source_text(path):
+    """Read source without modifying it; convert its text to Unicode."""
+    data = path.read_bytes()
+    relative = path.relative_to(ROOT).as_posix()
+
+    try:
+        # Handle explicitly marked Unicode encodings before trying UTF-8.
+        if data.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+            content = data.decode("utf-32")
+        elif data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+            content = data.decode("utf-16")
+        elif data.startswith(codecs.BOM_UTF8):
+            content = data.decode("utf-8-sig")
+        else:
+            try:
+                content = data.decode("utf-8")
+            except UnicodeDecodeError:
+                # Older Windows/Visual Studio files may use Windows-1252.
+                # Decode strictly: never silently replace invalid bytes.
+                content = data.decode("cp1252")
+                print(f"Warning: decoded {relative} as Windows-1252 "
+                      "(UTF-8 decoding failed).")
+    except UnicodeDecodeError as exc:
+        raise ValueError(
+            f"Could not decode {relative} as supported source text: {exc}"
+        ) from exc
+
+    if "\x00" in content:
+        raise ValueError(
+            f"Unexpected NUL character in {relative}; check its text encoding."
+        )
+
+    # Match pathlib.read_text's newline normalization for stable output.
+    return content.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def build_snapshot():
     documents = []
 
     for path in get_source_files():
         relative = path.relative_to(ROOT).as_posix()
-        content = path.read_text(encoding="utf-8-sig")
+        content = read_source_text(path)
         source_url = RAW_URL + quote(relative, safe="/")
         language = "xml" if path == PROJECT_FILE else "csharp"
         documents.append((relative, source_url, language, content))
