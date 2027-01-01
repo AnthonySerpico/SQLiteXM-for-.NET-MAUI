@@ -2,8 +2,13 @@
 
 > SQLiteXM is a SQLite data access and entity mapping library for .NET MAUI applications, providing LINQ queries, named SQL statement files, schema evolution, concurrency-safe initialization, transaction management, and INotifyPropertyChanged integration for UI data binding.
 
-## Complete Documentation
-- [Full SQLiteXM Documentation](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/llms-full.txt): Complete consolidated documentation, including the project overview, all technical guides, API reference, code examples, configuration options, and initialization test coverage.
+## AI-Assisted Development Resources
+
+- [Complete Technical Documentation](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/llms-full.txt): Consolidated technical documentation, including API references, code examples, configuration options, supported features, limitations, and recommended usage patterns.
+
+- [Complete SQLiteXM Source Code](https://raw.githubusercontent.com/AnthonySerpico/SQLiteXM-for-.NET-MAUI/master/llms-source.txt): Consolidated library source code, including public APIs, internal implementations, XML documentation comments, and project configuration. Use this resource to verify API signatures, investigate implementation details, and understand actual library behavior.
+
+Both files are automatically regenerated through GitHub Actions when their corresponding source files change.
 
 ## Start Here
 
