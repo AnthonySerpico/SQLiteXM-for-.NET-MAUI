@@ -1,5 +1,6 @@
 """Generate a deterministic, AI-friendly snapshot of the SQLiteXM library."""
 
+
 from pathlib import Path, PurePosixPath
 import codecs
 import os
